@@ -1,0 +1,194 @@
+import { NextResponse } from 'next/server';
+import fs from 'fs';
+import path from 'path';
+import { Order, Table } from '@/types';
+import { INITIAL_ORDERS, INITIAL_TABLES } from '@/lib/db/initial-data';
+import {
+  isSupabaseConfigured,
+  loadPosStateFromSupabase,
+  savePosStateToSupabase,
+  upsertOrderToSupabase,
+} from '@/lib/supabase-server';
+
+const DATA_FILE = process.env.VERCEL
+  ? path.join('/tmp', 'restroflow_orders.json')
+  : path.join(process.cwd(), 'data', 'server_orders.json');
+
+interface ServerData {
+  orders: Order[];
+  tables: Table[];
+  waiterCalls: Array<{ id: string; tableNumber: string; timestamp: string }>;
+  lastUpdated: string;
+}
+
+// In-memory cache + persistent disk/Supabase backup
+let cachedData: ServerData | null = null;
+
+async function loadServerData(): Promise<ServerData> {
+  if (isSupabaseConfigured()) {
+    const remote = await loadPosStateFromSupabase<ServerData>();
+    if (remote) {
+      cachedData = remote;
+      return remote;
+    }
+  }
+
+  if (cachedData) return cachedData;
+
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const raw = fs.readFileSync(DATA_FILE, 'utf-8');
+      cachedData = JSON.parse(raw);
+      return cachedData!;
+    }
+  } catch (err) {
+    console.error('Error reading server orders file:', err);
+  }
+
+  // Initialize with seed data
+  cachedData = {
+    orders: INITIAL_ORDERS,
+    tables: INITIAL_TABLES,
+    waiterCalls: [],
+    lastUpdated: new Date().toISOString(),
+  };
+
+  await saveServerData(cachedData);
+  return cachedData;
+}
+
+async function saveServerData(data: ServerData) {
+  cachedData = data;
+
+  if (isSupabaseConfigured()) {
+    await savePosStateToSupabase(data);
+  }
+
+  try {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error saving server orders file:', err);
+  }
+}
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: corsHeaders });
+}
+
+// GET /api/orders -> Return live orders, table status, and pending waiter calls
+export async function GET() {
+  const data = await loadServerData();
+  return NextResponse.json(data, {
+    headers: {
+      ...corsHeaders,
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0, proxy-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+    },
+  });
+}
+
+// POST /api/orders -> Place order from phone QR, call waiter, or sync POS
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const data = await loadServerData();
+
+    if (body.action === 'PLACE_ORDER' && body.order) {
+      const incomingOrder: Order = body.order;
+
+      // Deduplicate: replace if exists, else prepend
+      const existingIdx = data.orders.findIndex((o) => o.id === incomingOrder.id);
+      if (existingIdx > -1) {
+        data.orders[existingIdx] = incomingOrder;
+      } else {
+        data.orders.unshift(incomingOrder);
+      }
+
+      // Update table status to OCCUPIED and assign currentOrderId
+      const targetTableNumber = incomingOrder.tableNumber?.trim().toUpperCase();
+      const targetTableDigits = incomingOrder.tableNumber?.replace(/\D/g, '');
+
+      data.tables = data.tables.map((tbl) => {
+        const tblDigits = tbl.number.replace(/\D/g, '');
+        const isMatch =
+          tbl.id === incomingOrder.tableId ||
+          (targetTableNumber && tbl.number.toUpperCase() === targetTableNumber) ||
+          (targetTableNumber && `T${tblDigits}` === targetTableNumber) ||
+          (targetTableDigits && tblDigits === targetTableDigits);
+
+        if (isMatch) {
+          return {
+            ...tbl,
+            status: 'OCCUPIED' as const,
+            currentOrderId: incomingOrder.id,
+            occupiedSince: tbl.occupiedSince || new Date().toISOString(),
+          };
+        }
+        return tbl;
+      });
+
+      data.lastUpdated = new Date().toISOString();
+      await saveServerData(data);
+      await upsertOrderToSupabase(incomingOrder);
+
+      return NextResponse.json(
+        {
+          success: true,
+          order: incomingOrder,
+          message: `Order #${incomingOrder.orderNumber} successfully saved on server for Table ${incomingOrder.tableNumber}`,
+        },
+        { headers: corsHeaders }
+      );
+    }
+
+    if (body.action === 'CALL_WAITER' && body.tableNumber) {
+      const callId = `call-${Date.now()}`;
+      data.waiterCalls.push({
+        id: callId,
+        tableNumber: body.tableNumber,
+        timestamp: new Date().toISOString(),
+      });
+
+      data.lastUpdated = new Date().toISOString();
+      await saveServerData(data);
+
+      return NextResponse.json(
+        {
+          success: true,
+          message: `Waiter call registered for Table ${body.tableNumber}`,
+        },
+        { headers: corsHeaders }
+      );
+    }
+
+    if (body.action === 'DISMISS_WAITER_CALL' && body.id) {
+      data.waiterCalls = data.waiterCalls.filter((c) => c.id !== body.id);
+      data.lastUpdated = new Date().toISOString();
+      await saveServerData(data);
+
+      return NextResponse.json({ success: true }, { headers: corsHeaders });
+    }
+
+    if (body.action === 'SYNC_FROM_POS') {
+      if (body.orders) data.orders = body.orders;
+      if (body.tables) data.tables = body.tables;
+      data.lastUpdated = new Date().toISOString();
+      await saveServerData(data);
+
+      return NextResponse.json({ success: true }, { headers: corsHeaders });
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400, headers: corsHeaders });
+  } catch (err: any) {
+    console.error('API /api/orders error:', err);
+    return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500, headers: corsHeaders });
+  }
+}

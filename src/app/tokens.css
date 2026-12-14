@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light;
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+
+  --color-paper: #f4f5f9;
+  --color-card: #ffffff;
+  --color-surface: #ffffff;
+  --color-sidebar: #ffffff;
+  --color-ink: #191f2d;
+  --color-ink-2: #475569;
+  --color-muted: #8e9bb0;
+  --color-rule: #e8ecf2;
+  --color-rule-subtle: #f1f4f8;
+
+  --color-accent: #ea580c;
+  --color-accent-hover: #c2410c;
+  --color-accent-soft: #fff4ed;
+  --color-accent-border: #fed7aa;
+  --color-accent-ink: #ea580c;
+
+  --color-success: #16a34a;
+  --color-success-soft: #f0fdf4;
+  --color-warning: #ea580c;
+  --color-error: #dc2626;
+
+  --radius-card: 24px;
+  --radius-pill: 9999px;
+  --radius-btn: 14px;
+  --radius-input: 14px;
+
+  --font-display: "Wix Madefor Display", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "Wix Madefor Text", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}

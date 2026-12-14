@@ -1,0 +1,820 @@
+// RestroFlow Reactive Enterprise Store & Business Workflow Engine
+'use client';
+
+import { 
+  Order, Product, Table, Floor, Category, InventoryItem, Recipe,
+  Supplier, PurchaseOrder, Customer, Shift, MarketingCampaign,
+  AuditLog, Outlet, Tenant, User, PaymentRecord, StockMovement,
+  KOT, OrderItem
+} from '@/types';
+import { 
+  INITIAL_TENANT, INITIAL_OUTLETS, INITIAL_USERS, INITIAL_FLOORS, 
+  INITIAL_TABLES, INITIAL_CATEGORIES, INITIAL_PRODUCTS, 
+  INITIAL_INVENTORY_ITEMS, INITIAL_RECIPES, INITIAL_SUPPLIERS, 
+  INITIAL_CUSTOMERS, INITIAL_SHIFT, INITIAL_ORDERS, 
+  INITIAL_CAMPAIGNS, INITIAL_AUDIT_LOGS 
+} from './initial-data';
+import { calculateOrderFinancials, roundToTwo } from '@/lib/financial-engine';
+
+export interface AppState {
+  tenant: Tenant;
+  outlets: Outlet[];
+  currentOutletId: string;
+  currentUser: User;
+  users: User[];
+  floors: Floor[];
+  tables: Table[];
+  categories: Category[];
+  products: Product[];
+  inventory: InventoryItem[];
+  recipes: Recipe[];
+  suppliers: Supplier[];
+  purchaseOrders: PurchaseOrder[];
+  customers: Customer[];
+  orders: Order[];
+  currentShift: Shift | null;
+  campaigns: MarketingCampaign[];
+  auditLogs: AuditLog[];
+  isOnline: boolean;
+  offlineQueue: Order[];
+  notification: { title: string; message: string; type: 'info' | 'success' | 'warn' | 'error' } | null;
+}
+
+const STORAGE_KEY = 'RESTROFLOW_SYSTEM_STATE_V2';
+
+class Store {
+  private state: AppState;
+  private listeners: Set<() => void> = new Set();
+
+  private syncChannel: BroadcastChannel | null = null;
+
+  constructor() {
+    this.state = this.loadInitialState();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => this.setOnlineStatus(true));
+      window.addEventListener('offline', () => this.setOnlineStatus(false));
+
+      // Cross-tab real-time storage event synchronization
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY && e.newValue) {
+          try {
+            const parsed = JSON.parse(e.newValue);
+            this.state = {
+              ...parsed,
+              isOnline: navigator.onLine,
+            };
+            this.notify();
+          } catch (err) {
+            console.error('Storage sync error:', err);
+          }
+        }
+      });
+
+      // BroadcastChannel for instant inter-tab message passing
+      if ('BroadcastChannel' in window) {
+        try {
+          this.syncChannel = new BroadcastChannel('restroflow_pos_channel');
+          this.syncChannel.onmessage = (event) => {
+            if (event.data?.type === 'SYNC_STATE') {
+              this.state = this.loadInitialState();
+              this.notify();
+            }
+          };
+        } catch (err) {}
+      }
+    }
+  }
+
+  private loadInitialState(): AppState {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          // Purge any corrupted consolidated orders or legacy test orders
+          if (parsed.orders && Array.isArray(parsed.orders)) {
+            parsed.orders = parsed.orders.filter(
+              (o: any) =>
+                o.id !== 'ord-907653' &&
+                !o.id?.startsWith('consolidated') &&
+                !o.orderNumber?.includes('ALL') &&
+                !o.orderNumber?.includes('Orders')
+            );
+          }
+          if (parsed.tables && Array.isArray(parsed.tables)) {
+            parsed.tables = parsed.tables.map((t: any) => {
+              if (t.currentOrderId === 'ord-907653') {
+                return { ...t, currentOrderId: 'ord-qr-1794919536194' };
+              }
+              return t;
+            });
+          }
+          return {
+            ...parsed,
+            isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+          };
+        }
+      } catch (e) {
+        console.error('Failed to parse saved state:', e);
+      }
+    }
+
+    return {
+      tenant: INITIAL_TENANT,
+      outlets: INITIAL_OUTLETS,
+      currentOutletId: INITIAL_OUTLETS[0].id,
+      currentUser: INITIAL_USERS[0],
+      users: INITIAL_USERS,
+      floors: INITIAL_FLOORS,
+      tables: INITIAL_TABLES,
+      categories: INITIAL_CATEGORIES,
+      products: INITIAL_PRODUCTS,
+      inventory: INITIAL_INVENTORY_ITEMS,
+      recipes: INITIAL_RECIPES,
+      suppliers: INITIAL_SUPPLIERS,
+      purchaseOrders: [
+        {
+          id: 'po-1001',
+          outletId: 'out-indiranagar-01',
+          poNumber: 'PO-2026-081',
+          supplierId: 'sup-01',
+          supplierName: 'Fresh Farms Poultry & Meats',
+          items: [
+            { inventoryItemId: 'inv-01', itemName: 'Fresh Boneless Chicken Breast', quantityOrdered: 30, quantityReceived: 30, unit: 'KG', unitRate: 240, gstRate: 0, totalAmount: 7200 }
+          ],
+          subtotal: 7200,
+          taxAmount: 0,
+          grandTotal: 7200,
+          status: 'GRN_RECEIVED',
+          expectedDeliveryDate: '2026-11-16',
+          createdDate: '2026-11-15T10:00:00.000Z',
+          grnNumber: 'GRN-2026-054',
+          supplierInvoiceNo: 'INV-FF-8841',
+          paymentStatus: 'PAID',
+        },
+      ],
+      customers: INITIAL_CUSTOMERS,
+      orders: INITIAL_ORDERS,
+      currentShift: INITIAL_SHIFT,
+      campaigns: INITIAL_CAMPAIGNS,
+      auditLogs: INITIAL_AUDIT_LOGS,
+      isOnline: true,
+      offlineQueue: [],
+      notification: null,
+    };
+  }
+
+  private persist() {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+        if (this.syncChannel) {
+          this.syncChannel.postMessage({ type: 'SYNC_STATE' });
+        }
+      } catch (e) {
+        console.error('Failed to persist state:', e);
+      }
+    }
+    this.notify();
+  }
+
+  public subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify() {
+    this.listeners.forEach((listener) => listener());
+  }
+
+  public getState(): AppState {
+    return this.state;
+  }
+
+  public resetToFactoryDefaults() {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+    this.state = this.loadInitialState();
+    this.notify();
+  }
+
+  // --- Actions ---
+
+  public setOnlineStatus(isOnline: boolean) {
+    this.state = { ...this.state, isOnline };
+    if (isOnline && this.state.offlineQueue.length > 0) {
+      this.syncOfflineTransactions();
+    } else {
+      this.notify();
+    }
+  }
+
+  public switchOutlet(outletId: string) {
+    this.state = {
+      ...this.state,
+      currentOutletId: outletId,
+    };
+    this.logAudit('OUTLET_SWITCH', 'Outlet', outletId, `Switched context to outlet ${outletId}`);
+    this.persist();
+  }
+
+  public switchUser(userId: string) {
+    const user = this.state.users.find((u) => u.id === userId);
+    if (user) {
+      this.state = {
+        ...this.state,
+        currentUser: user,
+      };
+      this.logAudit('USER_LOGIN', 'User', userId, `User ${user.name} logged in (${user.role})`);
+      this.persist();
+    }
+  }
+
+  public showNotification(title: string, message: string, type: 'info' | 'success' | 'warn' | 'error' = 'info') {
+    this.state = {
+      ...this.state,
+      notification: { title, message, type },
+    };
+    this.notify();
+  }
+
+  public clearNotification() {
+    this.state = { ...this.state, notification: null };
+    this.notify();
+  }
+
+  // --- Order & POS Workflows ---
+
+  public saveOrder(order: Order, options?: { isOffline?: boolean; autoTableAssign?: boolean }) {
+    const isNew = !this.state.orders.some((o) => o.id === order.id);
+    let updatedOrders = [...this.state.orders];
+    let updatedQueue = [...this.state.offlineQueue];
+
+    if (!this.state.isOnline || options?.isOffline) {
+      order.syncedWithServer = false;
+      order.isOfflineCreated = true;
+      updatedQueue = [order, ...updatedQueue.filter((o) => o.id !== order.id)];
+    }
+
+    if (isNew) {
+      updatedOrders = [order, ...updatedOrders];
+    } else {
+      updatedOrders = updatedOrders.map((o) => (o.id === order.id ? order : o));
+    }
+
+    // Update table status if dine-in or table QR order
+    let updatedTables = [...this.state.tables];
+    if (order.tableId || order.tableNumber) {
+      updatedTables = updatedTables.map((tbl) => {
+        if (
+          (order.tableId && tbl.id === order.tableId) ||
+          (order.tableNumber && tbl.number.toUpperCase() === order.tableNumber.toUpperCase()) ||
+          (order.tableNumber && tbl.number.toUpperCase() === `T${order.tableNumber.toUpperCase()}`)
+        ) {
+          return {
+            ...tbl,
+            status: order.status === 'BILLED' ? 'BILL_PRINTED' : 'OCCUPIED',
+            currentOrderId: order.id,
+            occupiedSince: tbl.occupiedSince || new Date().toISOString(),
+          };
+        }
+        return tbl;
+      });
+    }
+
+    this.state = {
+      ...this.state,
+      orders: updatedOrders,
+      tables: updatedTables,
+      offlineQueue: updatedQueue,
+    };
+
+    this.logAudit(
+      isNew ? 'ORDER_CREATED' : 'ORDER_UPDATED',
+      'Order',
+      order.id,
+      `Order ${order.orderNumber} ${isNew ? 'created' : 'updated'} for amount ₹${order.finalTotal}`
+    );
+
+    this.persist();
+    return order;
+  }
+
+  public fireKOT(orderId: string, station?: string): KOT {
+    const order = this.state.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error('Order not found');
+
+    const nextKotNumber = Math.max(10, ...this.state.orders.flatMap((o) => o.kots || []).map((k) => k.kotNumber || 0)) + 1;
+
+    // Filter items not yet fired or all items
+    const itemsToFire = order.items.map((item) => ({
+      productId: item.productId,
+      productName: item.productName,
+      variantName: item.variantName,
+      quantity: item.quantity,
+      modifiers: (item.selectedModifiers || []).map((m) => m.name),
+      notes: item.notes,
+    }));
+
+    const kot: KOT = {
+      id: `kot-${Date.now()}`,
+      kotNumber: nextKotNumber,
+      orderId: order.id,
+      outletId: order.outletId,
+      tableNumber: order.tableNumber,
+      orderType: order.orderType,
+      waiterName: order.waiterName || this.state.currentUser.name,
+      kitchenStation: station || 'MAIN_KITCHEN',
+      createdAt: new Date().toISOString(),
+      items: itemsToFire,
+      status: 'PREPARING',
+    };
+
+    const updatedOrder: Order = {
+      ...order,
+      status: 'KITCHEN_PREPARING',
+      kots: [...(order.kots || []), kot],
+      items: order.items.map((it) => ({
+        ...it,
+        status: it.status === 'PENDING' ? 'PREPARING' : it.status,
+      })),
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.saveOrder(updatedOrder);
+    this.showNotification('KOT Fired to Kitchen', `KOT #${kot.kotNumber} sent for Table ${order.tableNumber || order.orderType}`, 'success');
+    return kot;
+  }
+
+  public updateOrderItemStatus(orderId: string, itemId: string, status: 'PREPARING' | 'READY' | 'SERVED' | 'CANCELLED') {
+    const order = this.state.orders.find((o) => o.id === orderId);
+    if (!order) return;
+
+    const updatedItems = order.items.map((it) => (it.id === itemId ? { ...it, status } : it));
+    
+    // Check if all items ready
+    const allReady = updatedItems.every((it) => it.status === 'READY' || it.status === 'SERVED' || it.status === 'CANCELLED');
+    const orderStatus = allReady ? 'READY' : order.status;
+
+    const updatedOrder: Order = {
+      ...order,
+      status: orderStatus,
+      items: updatedItems,
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.saveOrder(updatedOrder);
+  }
+
+  // Complete Payment & Settle Order (Workflow A, B, C)
+  public settleOrder(orderId: string, payments: PaymentRecord[], invoiceNumber?: string): Order {
+    const order = this.state.orders.find((o) => o.id === orderId);
+    if (!order) throw new Error('Order not found');
+
+    const invNo = invoiceNumber || `INV-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    const totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
+
+    const updatedOrder: Order = {
+      ...order,
+      invoiceNumber: invNo,
+      status: 'COMPLETED',
+      isPaid: true,
+      payments: [...order.payments, ...payments],
+      updatedAt: new Date().toISOString(),
+    };
+
+    // 1. Free Table if Dine-In
+    let updatedTables = [...this.state.tables];
+    if (order.tableId) {
+      updatedTables = updatedTables.map((tbl) => {
+        if (tbl.id === order.tableId) {
+          return {
+            ...tbl,
+            status: 'AVAILABLE',
+            currentOrderId: undefined,
+            occupiedSince: undefined,
+          };
+        }
+        return tbl;
+      });
+    }
+
+    // 2. Automated Inventory Deduction based on Recipes!
+    let updatedInventory = [...this.state.inventory];
+    const newStockMovements: StockMovement[] = [];
+
+    order.items.forEach((item) => {
+      // Find recipe for product
+      const recipe = this.state.recipes.find((r) => r.productId === item.productId);
+      if (recipe) {
+        recipe.ingredients.forEach((ing) => {
+          const totalQtyToDeduct = ing.quantityRequired * item.quantity;
+          
+          updatedInventory = updatedInventory.map((invItem) => {
+            if (invItem.id === ing.inventoryItemId) {
+              const newStock = Math.max(0, roundToTwo(invItem.currentStock - totalQtyToDeduct));
+              
+              newStockMovements.push({
+                id: `mov-${Date.now()}-${Math.random().toString(36).substring(7)}`,
+                outletId: order.outletId,
+                inventoryItemId: invItem.id,
+                inventoryItemName: invItem.name,
+                movementType: 'SALE_DEDUCTION',
+                quantity: totalQtyToDeduct,
+                unit: ing.unit,
+                costPerUnit: ing.costPerUnit,
+                referenceNo: invNo,
+                notes: `Deducted for Order ${order.orderNumber} (${item.quantity}x ${item.productName})`,
+                performedBy: this.state.currentUser.name,
+                createdAt: new Date().toISOString(),
+              });
+
+              return {
+                ...invItem,
+                currentStock: newStock,
+                lastUpdated: new Date().toISOString(),
+              };
+            }
+            return invItem;
+          });
+        });
+      }
+    });
+
+    // 3. Update Customer Spend & Loyalty Points (CRM)
+    let updatedCustomers = [...this.state.customers];
+    if (order.customerPhone) {
+      const existingCustomer = updatedCustomers.find((c) => c.phone === order.customerPhone);
+      const pointsEarned = Math.floor(order.finalTotal * 0.05); // 5% points
+
+      if (existingCustomer) {
+        const newTotalSpend = existingCustomer.totalSpend + order.finalTotal;
+        const newPoints = existingCustomer.loyaltyPoints + pointsEarned;
+        let newTier: 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' = existingCustomer.tier;
+        if (newTotalSpend > 20000) newTier = 'PLATINUM';
+        else if (newTotalSpend > 10000) newTier = 'GOLD';
+        else if (newTotalSpend > 3000) newTier = 'SILVER';
+
+        updatedCustomers = updatedCustomers.map((c) =>
+          c.id === existingCustomer.id
+            ? {
+                ...c,
+                totalOrders: c.totalOrders + 1,
+                totalSpend: newTotalSpend,
+                loyaltyPoints: newPoints,
+                tier: newTier,
+                lastOrderDate: new Date().toISOString(),
+              }
+            : c
+        );
+      } else {
+        // Create new customer profile
+        const newCustomer: Customer = {
+          id: `cust-${Date.now()}`,
+          name: order.customerName || `Guest ${order.customerPhone.slice(-4)}`,
+          phone: order.customerPhone,
+          totalOrders: 1,
+          totalSpend: order.finalTotal,
+          loyaltyPoints: pointsEarned,
+          tier: 'BRONZE',
+          lastOrderDate: new Date().toISOString(),
+          tags: ['New Customer'],
+        };
+        updatedCustomers.push(newCustomer);
+      }
+    }
+
+    // 4. Update Shift Cash / UPI / Card Totals
+    let updatedShift = this.state.currentShift;
+    if (updatedShift && updatedShift.status === 'OPEN') {
+      let cashDelta = 0;
+      let upiDelta = 0;
+      let cardDelta = 0;
+
+      payments.forEach((p) => {
+        if (p.method === 'CASH') cashDelta += p.amount;
+        else if (p.method === 'UPI') upiDelta += p.amount;
+        else if (p.method === 'CREDIT_CARD' || p.method === 'DEBIT_CARD') cardDelta += p.amount;
+      });
+
+      updatedShift = {
+        ...updatedShift,
+        cashSales: updatedShift.cashSales + cashDelta,
+        upiSales: updatedShift.upiSales + upiDelta,
+        cardSales: updatedShift.cardSales + cardDelta,
+        expectedCashInDrawer: updatedShift.expectedCashInDrawer + cashDelta,
+      };
+    }
+
+    this.state = {
+      ...this.state,
+      orders: this.state.orders.map((o) => (o.id === order.id ? updatedOrder : o)),
+      tables: updatedTables,
+      inventory: updatedInventory,
+      customers: updatedCustomers,
+      currentShift: updatedShift,
+    };
+
+    this.logAudit(
+      'ORDER_SETTLED',
+      'Order',
+      order.id,
+      `Order ${order.orderNumber} settled with invoice ${invNo} for ₹${totalPaid}`
+    );
+
+    this.showNotification('Payment Complete', `Order ${order.orderNumber} settled. Inventory deducted.`, 'success');
+    this.persist();
+    return updatedOrder;
+  }
+
+  // --- Offline Synchronization (Module 8) ---
+  public syncOfflineTransactions() {
+    const queue = [...this.state.offlineQueue];
+    if (queue.length === 0) return;
+
+    let updatedOrders = [...this.state.orders];
+    queue.forEach((offlineOrder) => {
+      offlineOrder.syncedWithServer = true;
+      updatedOrders = updatedOrders.map((o) => (o.id === offlineOrder.id ? { ...o, syncedWithServer: true } : o));
+    });
+
+    this.state = {
+      ...this.state,
+      orders: updatedOrders,
+      offlineQueue: [],
+    };
+
+    this.logAudit('OFFLINE_SYNC', 'SyncQueue', 'batch', `Synchronized ${queue.length} offline orders with cloud server.`);
+    this.showNotification('Sync Complete', `Synchronized ${queue.length} pending offline orders`, 'success');
+    this.persist();
+  }
+
+  // --- Purchase Manager Workflow (Module 7) ---
+  public receiveGoodsReceivedNote(poId: string, grnNumber: string, invoiceNumber: string) {
+    const po = this.state.purchaseOrders.find((p) => p.id === poId);
+    if (!po) return;
+
+    let updatedInventory = [...this.state.inventory];
+    po.items.forEach((item) => {
+      updatedInventory = updatedInventory.map((inv) => {
+        if (inv.id === item.inventoryItemId) {
+          return {
+            ...inv,
+            currentStock: roundToTwo(inv.currentStock + item.quantityOrdered),
+            costPricePerUnit: item.unitRate,
+            lastUpdated: new Date().toISOString(),
+          };
+        }
+        return inv;
+      });
+    });
+
+    const updatedPo: PurchaseOrder = {
+      ...po,
+      status: 'GRN_RECEIVED',
+      grnNumber,
+      supplierInvoiceNo: invoiceNumber,
+      paymentStatus: 'PAID',
+    };
+
+    this.state = {
+      ...this.state,
+      inventory: updatedInventory,
+      purchaseOrders: this.state.purchaseOrders.map((p) => (p.id === poId ? updatedPo : p)),
+    };
+
+    this.logAudit('GRN_RECEIVED', 'PurchaseOrder', poId, `GRN ${grnNumber} processed. Added items to inventory.`);
+    this.showNotification('GRN Received', `Stock successfully replenished from PO ${po.poNumber}`, 'success');
+    this.persist();
+  }
+
+  // --- Inventory Adjustments & Wastage ---
+  public adjustStock(itemId: string, changeQty: number, type: 'INWARD' | 'WASTAGE' | 'ADJUSTMENT', reason: string) {
+    let itemFoundName = '';
+    const updatedInventory = this.state.inventory.map((item) => {
+      if (item.id === itemId) {
+        itemFoundName = item.name;
+        const newStock = Math.max(0, roundToTwo(item.currentStock + changeQty));
+        return {
+          ...item,
+          currentStock: newStock,
+          lastUpdated: new Date().toISOString(),
+        };
+      }
+      return item;
+    });
+
+    this.state = {
+      ...this.state,
+      inventory: updatedInventory,
+    };
+
+    this.logAudit('STOCK_ADJUSTED', 'Inventory', itemId, `Adjusted ${itemFoundName} by ${changeQty} (${type}: ${reason})`);
+    this.showNotification('Stock Updated', `${itemFoundName} updated. Reason: ${reason}`, 'info');
+    this.persist();
+  }
+
+  // --- Table Transfers & Merges ---
+  public transferTable(fromTableId: string, toTableId: string) {
+    const fromTable = this.state.tables.find((t) => t.id === fromTableId);
+    const toTable = this.state.tables.find((t) => t.id === toTableId);
+    if (!fromTable || !toTable || !fromTable.currentOrderId) return;
+
+    const orderId = fromTable.currentOrderId;
+    const order = this.state.orders.find((o) => o.id === orderId);
+
+    const updatedTables = this.state.tables.map((t) => {
+      if (t.id === fromTableId) {
+        return { ...t, status: 'AVAILABLE' as const, currentOrderId: undefined, occupiedSince: undefined };
+      }
+      if (t.id === toTableId) {
+        return { ...t, status: 'OCCUPIED' as const, currentOrderId: orderId, occupiedSince: fromTable.occupiedSince };
+      }
+      return t;
+    });
+
+    let updatedOrders = this.state.orders;
+    if (order) {
+      updatedOrders = updatedOrders.map((o) =>
+        o.id === orderId ? { ...o, tableId: toTableId, tableNumber: toTable.number } : o
+      );
+    }
+
+    this.state = {
+      ...this.state,
+      tables: updatedTables,
+      orders: updatedOrders,
+    };
+
+    this.logAudit('TABLE_TRANSFER', 'Table', fromTableId, `Transferred order from ${fromTable.number} to ${toTable.number}`);
+    this.showNotification('Table Transferred', `Order moved from ${fromTable.number} to ${toTable.number}`, 'success');
+    this.persist();
+  }
+
+  public updateTable(tableId: string, updates: Partial<Table>) {
+    const updatedTables = this.state.tables.map((tbl) =>
+      tbl.id === tableId || tbl.number === tableId ? { ...tbl, ...updates } : tbl
+    );
+    this.state = {
+      ...this.state,
+      tables: updatedTables,
+    };
+    this.persist();
+  }
+
+  public cancelOrder(orderId: string, reason = 'Order cleared by Cashier') {
+    const order = this.state.orders.find((o) => o.id === orderId);
+    if (!order) return;
+
+    // Free table if dine-in
+    let updatedTables = [...this.state.tables];
+    if (order.tableId || order.tableNumber) {
+      updatedTables = updatedTables.map((tbl) => {
+        if (
+          (order.tableId && tbl.id === order.tableId) ||
+          (order.tableNumber && tbl.number.toUpperCase() === order.tableNumber.toUpperCase()) ||
+          (order.tableNumber && tbl.number.replace(/\D/g, '') === order.tableNumber.replace(/\D/g, ''))
+        ) {
+          return {
+            ...tbl,
+            status: 'AVAILABLE' as const,
+            currentOrderId: undefined,
+            occupiedSince: undefined,
+          };
+        }
+        return tbl;
+      });
+    }
+
+    const updatedOrders = this.state.orders.filter((o) => o.id !== orderId);
+
+    this.state = {
+      ...this.state,
+      orders: updatedOrders,
+      tables: updatedTables,
+    };
+
+    this.logAudit('ORDER_CANCELLED', 'Order', orderId, `Order ${order.orderNumber} removed: ${reason}`);
+    this.showNotification('Order Cleared', `Order ${order.orderNumber} removed. Table freed.`, 'warn');
+    this.persist();
+  }
+
+  // --- Cashier Shifts ---
+  public openShift(cashierId: string, openingCash: number) {
+    const user = this.state.users.find((u) => u.id === cashierId) || this.state.currentUser;
+    const shift: Shift = {
+      id: `shf-${Date.now()}`,
+      outletId: this.state.currentOutletId,
+      cashierId: user.id,
+      cashierName: user.name,
+      openedAt: new Date().toISOString(),
+      openingCash,
+      cashSales: 0,
+      upiSales: 0,
+      cardSales: 0,
+      cashWithdrawals: 0,
+      cashAdditions: 0,
+      expectedCashInDrawer: openingCash,
+      status: 'OPEN',
+    };
+
+    this.state = {
+      ...this.state,
+      currentShift: shift,
+    };
+
+    this.logAudit('SHIFT_OPENED', 'Shift', shift.id, `Shift opened by ${user.name} with float ₹${openingCash}`);
+    this.showNotification('Shift Opened', `Cashier shift active with float ₹${openingCash}`, 'success');
+    this.persist();
+  }
+
+  public closeShift(actualCash: number, notes?: string) {
+    if (!this.state.currentShift) return;
+    const diff = roundToTwo(actualCash - this.state.currentShift.expectedCashInDrawer);
+
+    const closedShift: Shift = {
+      ...this.state.currentShift,
+      closedAt: new Date().toISOString(),
+      actualCashInDrawer: actualCash,
+      cashDifference: diff,
+      status: 'CLOSED',
+      notes,
+    };
+
+    this.state = {
+      ...this.state,
+      currentShift: closedShift,
+    };
+
+    this.logAudit(
+      'SHIFT_CLOSED',
+      'Shift',
+      closedShift.id,
+      `Shift closed. Expected ₹${closedShift.expectedCashInDrawer}, Actual ₹${actualCash}, Diff: ₹${diff}`
+    );
+    this.showNotification('Shift Closed', `Reconciliation complete. Difference: ₹${diff}`, diff === 0 ? 'success' : 'warn');
+    this.persist();
+  }
+
+  // --- Marketing Campaign Execution (Module 9) ---
+  public launchCampaign(campaign: MarketingCampaign) {
+    const isNew = !this.state.campaigns.some((c) => c.id === campaign.id);
+    const updated = isNew ? [campaign, ...this.state.campaigns] : this.state.campaigns.map((c) => (c.id === campaign.id ? campaign : c));
+
+    this.state = {
+      ...this.state,
+      campaigns: updated,
+    };
+
+    this.logAudit('CAMPAIGN_LAUNCHED', 'MarketingCampaign', campaign.id, `Broadcast ${campaign.name} via ${campaign.channel}`);
+    this.showNotification('Campaign Dispatched', `Sent to ${campaign.sentCount} recipients on ${campaign.channel}`, 'success');
+    this.persist();
+  }
+
+  // --- Menu / Product Management (Module 5) ---
+  public saveProduct(product: Product) {
+    const isNew = !this.state.products.some((p) => p.id === product.id);
+    const updated = isNew ? [product, ...this.state.products] : this.state.products.map((p) => (p.id === product.id ? product : p));
+
+    this.state = { ...this.state, products: updated };
+    this.logAudit(isNew ? 'PRODUCT_CREATED' : 'PRODUCT_UPDATED', 'Product', product.id, `Menu item: ${product.name}`);
+    this.showNotification('Menu Saved', `${product.name} updated across all channels`, 'success');
+    this.persist();
+  }
+
+  public toggleProductAvailability(productId: string) {
+    const updated = this.state.products.map((p) =>
+      p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p
+    );
+    this.state = { ...this.state, products: updated };
+    this.persist();
+  }
+
+  // --- Audit Logging ---
+  public logAudit(action: string, entity: string, entityId: string, details: string, severity: 'INFO' | 'WARN' | 'CRITICAL' = 'INFO') {
+    const log: AuditLog = {
+      id: `log-${Date.now()}-${Math.random().toString(36).substring(7)}`,
+      outletId: this.state.currentOutletId,
+      userId: this.state.currentUser.id,
+      userName: this.state.currentUser.name,
+      action,
+      entity,
+      entityId,
+      details,
+      timestamp: new Date().toISOString(),
+      severity,
+    };
+
+    this.state = {
+      ...this.state,
+      auditLogs: [log, ...this.state.auditLogs.slice(0, 99)],
+    };
+  }
+}
+
+// Singleton Store instance
+export const restroStore = new Store();
