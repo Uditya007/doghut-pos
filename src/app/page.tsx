@@ -6,6 +6,7 @@ import { Header } from '@/components/layout/Header';
 import { ShiftModal } from '@/components/common/ShiftModal';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
+import { normalizeTableNumber } from '@/lib/table-utils';
 
 // 9 Primary Modules
 import { BillingModule } from '@/components/modules/billing/BillingModule';
@@ -106,7 +107,7 @@ export default function RestroFlowMain() {
             playOrderBellSound();
 
             const first = brandNewActiveOrders[0];
-            const tNum = first.tableNumber || '1';
+            const tNum = normalizeTableNumber(first.tableNumber || first.tableId) || first.tableNumber || 'Takeaway';
             const totalItemsCount = first.items.reduce((sum, it) => sum + (it.quantity || 1), 0);
             const guestLabel = first.customerName ? `${first.customerName} • ` : '';
             restroStore.showNotification(

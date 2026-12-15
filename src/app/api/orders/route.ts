@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { Order, Table } from '@/types';
 import { INITIAL_ORDERS, INITIAL_TABLES } from '@/lib/db/initial-data';
+import { isOrderForTable, normalizeTableNumber } from '@/lib/table-utils';
 import {
   isSupabaseConfigured,
   loadPosStateFromSupabase,
@@ -153,7 +154,18 @@ export async function POST(req: Request) {
     const data = await loadServerData();
 
     if (body.action === 'PLACE_ORDER' && body.order) {
-      const incomingOrder: Order = body.order;
+      const rawOrder: Order = body.order;
+      const canonicalTable =
+        normalizeTableNumber(rawOrder.tableNumber) || normalizeTableNumber(rawOrder.tableId);
+      const matchedTable = canonicalTable
+        ? data.tables.find((tbl) => isOrderForTable({ tableId: rawOrder.tableId, tableNumber: canonicalTable, orderType: rawOrder.orderType }, tbl))
+        : undefined;
+
+      const incomingOrder: Order = {
+        ...rawOrder,
+        tableId: matchedTable?.id || rawOrder.tableId,
+        tableNumber: matchedTable?.number || canonicalTable || rawOrder.tableNumber,
+      };
 
       // Deduplicate: replace if exists, else prepend
       const existingIdx = data.orders.findIndex((o) => o.id === incomingOrder.id);
@@ -163,19 +175,9 @@ export async function POST(req: Request) {
         data.orders.unshift(incomingOrder);
       }
 
-      // Update table status to OCCUPIED and assign currentOrderId
-      const targetTableNumber = incomingOrder.tableNumber?.trim().toUpperCase();
-      const targetTableDigits = incomingOrder.tableNumber?.replace(/\D/g, '');
-
+      // Update table status to OCCUPIED and assign currentOrderId strictly for the matching table
       data.tables = data.tables.map((tbl) => {
-        const tblDigits = tbl.number.replace(/\D/g, '');
-        const isMatch =
-          tbl.id === incomingOrder.tableId ||
-          (targetTableNumber && tbl.number.toUpperCase() === targetTableNumber) ||
-          (targetTableNumber && `T${tblDigits}` === targetTableNumber) ||
-          (targetTableDigits && tblDigits === targetTableDigits);
-
-        if (isMatch) {
+        if (isOrderForTable(incomingOrder, tbl)) {
           return {
             ...tbl,
             status: 'OCCUPIED' as const,
@@ -247,18 +249,8 @@ export async function POST(req: Request) {
         incomingOrder.status === 'COMPLETED' ||
         incomingOrder.status === 'CANCELLED';
 
-      const targetTableNumber = incomingOrder.tableNumber?.trim().toUpperCase();
-      const targetTableDigits = incomingOrder.tableNumber?.replace(/\D/g, '');
-
       data.tables = data.tables.map((tbl) => {
-        const tblDigits = tbl.number.replace(/\D/g, '');
-        const isMatch =
-          tbl.id === incomingOrder.tableId ||
-          (targetTableNumber && tbl.number.toUpperCase() === targetTableNumber) ||
-          (targetTableNumber && `T${tblDigits}` === targetTableNumber) ||
-          (targetTableDigits && tblDigits === targetTableDigits);
-
-        if (!isMatch) return tbl;
+        if (!isOrderForTable(incomingOrder, tbl)) return tbl;
 
         if (isClosed) {
           const anotherActiveOrder = data.orders.find(
@@ -267,7 +259,7 @@ export async function POST(req: Request) {
               o.status !== 'PAID' &&
               o.status !== 'COMPLETED' &&
               o.status !== 'CANCELLED' &&
-              (o.tableId === tbl.id || o.tableNumber?.replace(/\D/g, '') === tblDigits)
+              isOrderForTable(o, tbl)
           );
           if (anotherActiveOrder) {
             return {

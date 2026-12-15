@@ -27,6 +27,7 @@ import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
 import { Product, OrderItem, Order, Table } from '@/types';
 import { calculateOrderFinancials } from '@/lib/financial-engine';
+import { buildFallbackTable, normalizeTableNumber, resolveTableFromParam } from '@/lib/table-utils';
 
 const GUEST_STORAGE_KEY = 'doghut_guest_profile_v1';
 
@@ -100,31 +101,16 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
     setTimeout(() => setShowIntro(false), 250);
   };
 
-  // Resolve Table (handles "T-1", "T1", "1", "TBL-01")
-  const normalizedParam = tableParam.replace(/-/g, '');
+  // Resolve Table strictly (handles "T-1", "T1", "1", "Table-2", "TBL-01")
   const currentTable: Table = useMemo(() => {
     return (
-      tables.find(
-        (t) =>
-          t.number.replace(/-/g, '').toUpperCase() === normalizedParam ||
-          t.number.replace(/-/g, '').toUpperCase() === `T${normalizedParam}` ||
-          t.id.toUpperCase() === tableParam
-      ) ||
-      tables[0] || {
-        id: 'tbl-01',
-        outletId: currentOutletId,
-        floorId: 'flr-01',
-        number: 'T1',
-        capacity: 4,
-        status: 'AVAILABLE',
-        shape: 'SQUARE',
-        positionX: 20,
-        positionY: 20,
-      }
+      resolveTableFromParam(tables, tableParam) ||
+      buildFallbackTable(tableParam, currentOutletId)
     );
-  }, [tables, tableParam, normalizedParam, currentOutletId]);
+  }, [tables, tableParam, currentOutletId]);
 
-  const displayTableNumber = currentTable.number.replace(/^T(\d+)$/i, 'T-$1');
+  const canonicalTableNumber = normalizeTableNumber(currentTable.number) || currentTable.number;
+  const displayTableNumber = canonicalTableNumber.replace(/^T(\d+)$/i, 'T-$1');
 
   // Cart & UI State
   const [selectedCategory, setSelectedCategory] = useState<string>('all');

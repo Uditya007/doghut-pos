@@ -15,6 +15,7 @@ import {
   INITIAL_CAMPAIGNS, INITIAL_AUDIT_LOGS 
 } from './initial-data';
 import { calculateOrderFinancials, roundToTwo } from '@/lib/financial-engine';
+import { isOrderForTable } from '@/lib/table-utils';
 
 export interface AppState {
   tenant: Tenant;
@@ -312,16 +313,11 @@ class Store {
     const isClosed =
       order.status === 'PAID' || order.status === 'COMPLETED' || order.status === 'CANCELLED';
 
-    // Update table status if dine-in or table QR order
+    // Update table status strictly for the matching table (dine-in or table QR order)
     let updatedTables = [...this.state.tables];
     if (order.tableId || order.tableNumber) {
       updatedTables = updatedTables.map((tbl) => {
-        const isMatch =
-          (order.tableId && tbl.id === order.tableId) ||
-          (order.tableNumber && tbl.number.toUpperCase() === order.tableNumber.toUpperCase()) ||
-          (order.tableNumber && tbl.number.toUpperCase() === `T${order.tableNumber.toUpperCase()}`);
-
-        if (!isMatch) return tbl;
+        if (!isOrderForTable(order, tbl)) return tbl;
 
         if (isClosed) {
           const anotherActive = updatedOrders.find(
@@ -330,7 +326,7 @@ class Store {
               o.status !== 'PAID' &&
               o.status !== 'COMPLETED' &&
               o.status !== 'CANCELLED' &&
-              (o.tableId === tbl.id || o.tableNumber?.replace(/\D/g, '') === tbl.number.replace(/\D/g, ''))
+              isOrderForTable(o, tbl)
           );
           if (anotherActive) {
             return {
@@ -460,19 +456,33 @@ class Store {
       updatedAt: new Date().toISOString(),
     };
 
-    // 1. Free Table if Dine-In
+    // 1. Free Table if Dine-In / Table QR (keep OCCUPIED only if another active order remains on that exact table)
     let updatedTables = [...this.state.tables];
-    if (order.tableId) {
+    if (order.tableId || order.tableNumber) {
       updatedTables = updatedTables.map((tbl) => {
-        if (tbl.id === order.tableId) {
+        if (!isOrderForTable(order, tbl)) return tbl;
+
+        const anotherActive = this.state.orders.find(
+          (o) =>
+            o.id !== order.id &&
+            o.status !== 'PAID' &&
+            o.status !== 'COMPLETED' &&
+            o.status !== 'CANCELLED' &&
+            isOrderForTable(o, tbl)
+        );
+        if (anotherActive) {
           return {
             ...tbl,
-            status: 'AVAILABLE',
-            currentOrderId: undefined,
-            occupiedSince: undefined,
+            status: 'OCCUPIED' as const,
+            currentOrderId: anotherActive.id,
           };
         }
-        return tbl;
+        return {
+          ...tbl,
+          status: 'AVAILABLE' as const,
+          currentOrderId: undefined,
+          occupiedSince: undefined,
+        };
       });
     }
 
@@ -747,27 +757,36 @@ class Store {
     this.cancelledOrderIds.add(orderId);
     this.pendingOrderSyncs.set(orderId, Date.now());
 
-    // Free table if dine-in
+    const updatedOrders = this.state.orders.filter((o) => o.id !== orderId);
+
+    // Free table strictly for the matching table (keep OCCUPIED if another active order exists on that table)
     let updatedTables = [...this.state.tables];
     if (order.tableId || order.tableNumber) {
       updatedTables = updatedTables.map((tbl) => {
-        if (
-          (order.tableId && tbl.id === order.tableId) ||
-          (order.tableNumber && tbl.number.toUpperCase() === order.tableNumber.toUpperCase()) ||
-          (order.tableNumber && tbl.number.replace(/\D/g, '') === order.tableNumber.replace(/\D/g, ''))
-        ) {
+        if (!isOrderForTable(order, tbl)) return tbl;
+
+        const anotherActive = updatedOrders.find(
+          (o) =>
+            o.status !== 'PAID' &&
+            o.status !== 'COMPLETED' &&
+            o.status !== 'CANCELLED' &&
+            isOrderForTable(o, tbl)
+        );
+        if (anotherActive) {
           return {
             ...tbl,
-            status: 'AVAILABLE' as const,
-            currentOrderId: undefined,
-            occupiedSince: undefined,
+            status: 'OCCUPIED' as const,
+            currentOrderId: anotherActive.id,
           };
         }
-        return tbl;
+        return {
+          ...tbl,
+          status: 'AVAILABLE' as const,
+          currentOrderId: undefined,
+          occupiedSince: undefined,
+        };
       });
     }
-
-    const updatedOrders = this.state.orders.filter((o) => o.id !== orderId);
 
     this.state = {
       ...this.state,

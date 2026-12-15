@@ -26,6 +26,7 @@ import { PrintPreviewModal } from '@/components/common/PrintPreviewModal';
 import { TableScannerModal } from '@/components/common/TableScannerModal';
 import { TableQRStandeeModal } from '@/components/common/TableQRStandeeModal';
 import { playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
+import { isOrderForTable, normalizeTableNumber, resolveTableFromParam } from '@/lib/table-utils';
 
 export const BillingModule: React.FC = () => {
   const { 
@@ -42,19 +43,10 @@ export const BillingModule: React.FC = () => {
 
   const currentOutlet = outlets.find((o) => o.id === currentOutletId) || outlets[0];
 
-  // Active state: derive selectedTable reactively so it never desyncs with store updates
+  // Active state: derive selectedTable strictly so T1 and T2 never overlap
   const [selectedTableNumber, setSelectedTableNumber] = useState<string>('T1');
   const selectedTable = useMemo(() => {
-    return (
-      tables.find(
-        (t) =>
-          t.number.toUpperCase() === selectedTableNumber.toUpperCase() ||
-          t.id === selectedTableNumber ||
-          t.number.replace(/\D/g, '') === selectedTableNumber.replace(/\D/g, '')
-      ) ||
-      tables[0] ||
-      null
-    );
+    return resolveTableFromParam(tables, selectedTableNumber) || tables[0] || null;
   }, [tables, selectedTableNumber]);
 
   const [activeOrderType, setActiveOrderType] = useState<OrderType>('DINE_IN');
@@ -94,7 +86,8 @@ export const BillingModule: React.FC = () => {
       const ord: Order = e.detail;
       if (ord) {
         if (ord.tableNumber || ord.tableId) {
-          setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
+          const targetTable = normalizeTableNumber(ord.tableNumber || ord.tableId) || ord.tableNumber || 'T1';
+          setSelectedTableNumber(targetTable);
           setActiveOrderType('DINE_IN');
         }
         setSelectedOrderId(ord.id);
@@ -153,39 +146,34 @@ export const BillingModule: React.FC = () => {
 
   // Tables that currently have active orders
   const tablesWithActiveOrders = useMemo(() => {
-    return tables.filter((t) => {
-      return runningOrders.some((o) => {
-        const isMatch =
-          o.tableId === t.id ||
-          (o.tableNumber && o.tableNumber.toUpperCase() === t.number.toUpperCase()) ||
-          (o.tableNumber && o.tableNumber.replace(/\D/g, '') === t.number.replace(/\D/g, ''));
-        return isMatch;
-      });
-    });
+    return tables.filter((t) =>
+      runningOrders.some(
+        (o) => (o.orderType === 'DINE_IN' || o.orderType === 'QR_ORDER') && isOrderForTable(o, t)
+      )
+    );
   }, [tables, runningOrders]);
 
-  // Active order for selected table / order type (respects explicit selection from Running Orders)
+  // Active order strictly isolated to the selected table / order type
   const activeOrder = useMemo(() => {
-    const tblId = selectedTable?.id;
-    const tblNum = selectedTable?.number;
-
     if (selectedOrderId) {
       const explicit = runningOrders.find((o) => o.id === selectedOrderId);
       if (explicit) {
-        if (activeOrderType !== 'DINE_IN') return explicit;
-        const explicitMatchesTable =
-          (tblId && explicit.tableId === tblId) ||
-          (tblNum && explicit.tableNumber && explicit.tableNumber.replace(/\D/g, '') === tblNum.replace(/\D/g, ''));
-        if (explicitMatchesTable) return explicit;
+        if (activeOrderType !== 'DINE_IN') {
+          if (explicit.orderType === activeOrderType) return explicit;
+        } else if (
+          selectedTable &&
+          (explicit.orderType === 'DINE_IN' || explicit.orderType === 'QR_ORDER') &&
+          isOrderForTable(explicit, selectedTable)
+        ) {
+          return explicit;
+        }
       }
     }
 
     if (activeOrderType === 'DINE_IN') {
+      if (!selectedTable) return null;
       const matchingOrders = runningOrders.filter(
-        (o) =>
-          (tblId && o.tableId === tblId) ||
-          (tblNum && o.tableNumber && o.tableNumber.toUpperCase() === tblNum.toUpperCase()) ||
-          (tblNum && o.tableNumber && o.tableNumber.replace(/\D/g, '') === tblNum.replace(/\D/g, ''))
+        (o) => (o.orderType === 'DINE_IN' || o.orderType === 'QR_ORDER') && isOrderForTable(o, selectedTable)
       );
       return matchingOrders[0] || null;
     } else {
@@ -194,8 +182,20 @@ export const BillingModule: React.FC = () => {
     }
   }, [runningOrders, selectedTable, activeOrderType, selectedOrderId]);
 
-  // Draft items if no live order or creating new
-  const [draftItems, setDraftItems] = useState<OrderItem[]>([]);
+  // Draft items isolated per table / order type so Table 1 draft never appears in Table 2
+  const [draftItemsByKey, setDraftItemsByKey] = useState<Record<string, OrderItem[]>>({});
+  const currentDraftKey =
+    activeOrderType === 'DINE_IN'
+      ? `DINE_IN:${selectedTable?.id || normalizeTableNumber(selectedTableNumber) || 'T1'}`
+      : activeOrderType;
+  const draftItems = draftItemsByKey[currentDraftKey] || [];
+  const setDraftItems = (updater: OrderItem[] | ((prev: OrderItem[]) => OrderItem[])) => {
+    setDraftItemsByKey((prev) => {
+      const current = prev[currentDraftKey] || [];
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return { ...prev, [currentDraftKey]: next };
+    });
+  };
 
   // Current items being operated on
   const currentItems = activeOrder ? activeOrder.items : draftItems;
@@ -569,6 +569,8 @@ export const BillingModule: React.FC = () => {
                         key={t.id}
                         onClick={() => {
                           setSelectedTableNumber(t.number);
+                          setSelectedOrderId(null);
+                          setActiveOrderType('DINE_IN');
                           setShowTableSelector(false);
                         }}
                         className={`py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
@@ -603,6 +605,8 @@ export const BillingModule: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setSelectedTableNumber(t.number);
+                    setSelectedOrderId(null);
+                    setActiveOrderType('DINE_IN');
                     setShowTableSelector(false);
                   }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
@@ -681,7 +685,7 @@ export const BillingModule: React.FC = () => {
                       key={ord.id}
                       onClick={() => {
                         if (ord.tableNumber || ord.tableId) {
-                          setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
+                          setSelectedTableNumber(normalizeTableNumber(ord.tableNumber || ord.tableId) || ord.tableNumber || 'T1');
                           setActiveOrderType('DINE_IN');
                         } else {
                           setActiveOrderType(ord.orderType === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN');
@@ -933,7 +937,11 @@ export const BillingModule: React.FC = () => {
                 <div className="text-right">
                   <div className="text-xs text-[#8f5b60] font-medium">Table</div>
                   <div className="text-lg sm:text-xl font-extrabold text-[#5c040e] mt-0.5">
-                    {activeOrderType === 'DINE_IN' ? selectedTable?.number || 'T1' : 'T1'}
+                    {activeOrderType === 'DINE_IN'
+                      ? selectedTable?.number || 'T1'
+                      : activeOrderType === 'TAKEAWAY'
+                      ? 'Take Away'
+                      : activeOrderType}
                   </div>
                 </div>
 
@@ -1309,6 +1317,7 @@ export const BillingModule: React.FC = () => {
         onClose={() => setIsScannerModalOpen(false)}
         onSelectTable={(table) => {
           setSelectedTableNumber(table.number);
+          setSelectedOrderId(null);
           setActiveOrderType('DINE_IN');
           restroStore.showNotification(
             `Table ${table.number} Scanned`,

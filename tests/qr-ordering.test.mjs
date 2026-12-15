@@ -1,5 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  buildFallbackTable,
+  isOrderForTable,
+  normalizeTableNumber,
+  resolveTableFromParam,
+} from '../src/lib/table-utils.ts';
 
 test('Table 1 Customer QR Ordering Flow: Customer places order and POS receives it', () => {
   // 1. Initial State: Table 1 available
@@ -60,4 +66,48 @@ test('Table 1 Customer QR Ordering Flow: Customer places order and POS receives 
   assert.equal(qrOrder.items.length, 2);
   assert.equal(qrOrder.finalTotal, 17.94);
   assert.equal(qrOrder.orderType, 'QR_ORDER');
+});
+
+test('Table normalization and strict per-table isolation across T1..T10', () => {
+  const tables = Array.from({ length: 10 }, (_, idx) => ({
+    id: `tbl-${String(idx + 1).padStart(2, '0')}`,
+    outletId: 'out-01',
+    floorId: 'flr-01',
+    number: `T${idx + 1}`,
+    capacity: 4,
+    status: 'AVAILABLE',
+    shape: 'SQUARE',
+    positionX: 0,
+    positionY: 0,
+  }));
+
+  // Resolves varied table URL formats cleanly
+  assert.equal(normalizeTableNumber('T-2'), 'T2');
+  assert.equal(normalizeTableNumber('Table 2'), 'T2');
+  assert.equal(normalizeTableNumber('tbl-02'), 'T2');
+  assert.equal(normalizeTableNumber('02'), 'T2');
+  assert.equal(normalizeTableNumber('T-10'), 'T10');
+  assert.equal(normalizeTableNumber(''), '');
+  assert.equal(normalizeTableNumber('TAKEAWAY'), '');
+
+  assert.equal(resolveTableFromParam(tables, 'T-2')?.number, 'T2');
+  assert.equal(resolveTableFromParam(tables, 'Table-7')?.number, 'T7');
+  assert.equal(resolveTableFromParam(tables, '10')?.number, 'T10');
+  assert.equal(buildFallbackTable('Table-4').id, 'tbl-04');
+  assert.equal(buildFallbackTable('Table-4').number, 'T4');
+
+  // Strict per-table order isolation: Table 1 order never matches Table 2
+  const orderT1 = { orderType: 'QR_ORDER', tableId: 'tbl-01', tableNumber: 'T1' };
+  const orderT2 = { orderType: 'QR_ORDER', tableId: 'tbl-02', tableNumber: 'T2' };
+  const takeaway = { orderType: 'TAKEAWAY', tableId: undefined, tableNumber: undefined };
+  const corruptTableNumber = { orderType: 'QR_ORDER', tableId: 'tbl-01', tableNumber: 'T2' };
+
+  assert.equal(isOrderForTable(orderT1, tables[0]), true);
+  assert.equal(isOrderForTable(orderT1, tables[1]), false);
+  assert.equal(isOrderForTable(orderT2, tables[0]), false);
+  assert.equal(isOrderForTable(orderT2, tables[1]), true);
+  assert.equal(isOrderForTable(takeaway, tables[0]), false);
+  assert.equal(isOrderForTable(takeaway, tables[1]), false);
+  assert.equal(isOrderForTable(corruptTableNumber, tables[0]), false);
+  assert.equal(isOrderForTable(corruptTableNumber, tables[1]), true);
 });
