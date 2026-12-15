@@ -40,7 +40,7 @@ export interface AppState {
   notification: { title: string; message: string; type: 'info' | 'success' | 'warn' | 'error' } | null;
 }
 
-const STORAGE_KEY = 'RESTROFLOW_SYSTEM_STATE_V2';
+const STORAGE_KEY = 'RESTROFLOW_SYSTEM_STATE_V3';
 
 class Store {
   private state: AppState;

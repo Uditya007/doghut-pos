@@ -57,7 +57,7 @@ export const BillingModule: React.FC = () => {
   }, [tables, selectedTableNumber]);
 
   const [activeOrderType, setActiveOrderType] = useState<OrderType>('DINE_IN');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('cat-pizza');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('cat-brews');
   const [searchQuery, setSearchQuery] = useState('');
   const [showTableSelector, setShowTableSelector] = useState(false);
 
@@ -392,32 +392,20 @@ export const BillingModule: React.FC = () => {
   };
 
   const stockLookup: Record<string, string> = {
-    'prod-p-01': '18 Pan Available',
-    'prod-p-02': '9 Pan Available',
-    'prod-p-03': '7 Pan Available',
-    'prod-p-04': '14 Pan Available',
-    'prod-p-05': '10 Pan Available',
-    'prod-p-06': '8 Pan Available',
-    'prod-p-07': '12 Pan Available',
-    'prod-p-08': '15 Pan Available',
-    'prod-p-09': '11 Pan Available',
-    'prod-p-10': '6 Pan Available',
-    'prod-d-01': '15 Glasses Available',
+    'prod-dg-01': 'Fresh Brewed',
+    'prod-dg-02': 'Made to Order',
+    'prod-dg-03': 'Hot & Crispy',
+    'prod-dg-04': 'Fresh Batch',
+    'prod-dg-05': 'Fresh Batch',
+    'prod-dg-06': 'Fresh Batch',
+    'prod-dg-07': 'Fresh Batch',
   };
 
   // Category emoji lookup for that warm POS style
   const categoryIcons: Record<string, string> = {
-    'cat-pizza': '🍕',
-    'cat-burger': '🍔',
-    'cat-rice': '🍚',
-    'cat-snacks': '🧁',
-    'cat-drinks': '🧃',
-    'cat-01': '🍕',
-    'cat-02': '🍔',
-    'cat-03': '🍚',
-    'cat-04': '🫓',
-    'cat-05': '🧃',
-    'cat-06': '🧁',
+    'cat-brews': '☕',
+    'cat-specialties': '🥞',
+    'cat-rabdi-buns': '🥐',
   };
 
   return (
