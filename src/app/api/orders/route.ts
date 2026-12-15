@@ -24,12 +24,58 @@ interface ServerData {
 // In-memory cache + persistent disk/Supabase backup
 let cachedData: ServerData | null = null;
 
+const LEGACY_MOCK_ORDER_IDS = new Set([
+  'ord-qr-1794919536194',
+  'ord-live-01',
+  'ord-live-02',
+  'ord-online-01',
+  'ord-907653',
+]);
+
+function sanitizeServerData(data: ServerData): { cleaned: ServerData; changed: boolean } {
+  const origCount = data.orders?.length || 0;
+  const cleanedOrders = (data.orders || []).filter((o) => !LEGACY_MOCK_ORDER_IDS.has(o.id));
+  const changedOrders = cleanedOrders.length !== origCount;
+
+  let changedTables = false;
+  const cleanedTables = (data.tables || INITIAL_TABLES).map((tbl) => {
+    if (tbl.currentOrderId && LEGACY_MOCK_ORDER_IDS.has(tbl.currentOrderId)) {
+      changedTables = true;
+      return {
+        ...tbl,
+        status: 'AVAILABLE' as const,
+        currentOrderId: undefined,
+        occupiedSince: undefined,
+      };
+    }
+    return tbl;
+  });
+
+  if (!changedOrders && !changedTables) {
+    return { cleaned: data, changed: false };
+  }
+
+  return {
+    cleaned: {
+      ...data,
+      orders: cleanedOrders,
+      tables: cleanedTables,
+      lastUpdated: new Date().toISOString(),
+    },
+    changed: true,
+  };
+}
+
 async function loadServerData(): Promise<ServerData> {
   if (isSupabaseConfigured()) {
     const remote = await loadPosStateFromSupabase<ServerData>();
     if (remote) {
-      cachedData = remote;
-      return remote;
+      const { cleaned, changed } = sanitizeServerData(remote);
+      cachedData = cleaned;
+      if (changed) {
+        await saveServerData(cleaned);
+      }
+      return cleaned;
     }
   }
 
@@ -38,14 +84,19 @@ async function loadServerData(): Promise<ServerData> {
   try {
     if (fs.existsSync(DATA_FILE)) {
       const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-      cachedData = JSON.parse(raw);
-      return cachedData!;
+      const parsed = JSON.parse(raw) as ServerData;
+      const { cleaned, changed } = sanitizeServerData(parsed);
+      cachedData = cleaned;
+      if (changed) {
+        await saveServerData(cleaned);
+      }
+      return cleaned;
     }
   } catch (err) {
     console.error('Error reading server orders file:', err);
   }
 
-  // Initialize with seed data
+  // Initialize with clean seed data
   cachedData = {
     orders: INITIAL_ORDERS,
     tables: INITIAL_TABLES,
@@ -182,7 +233,11 @@ export async function POST(req: Request) {
 
       const existingIdx = data.orders.findIndex((o) => o.id === incomingOrder.id);
       if (existingIdx > -1) {
-        data.orders[existingIdx] = incomingOrder;
+        const existingTs = new Date(data.orders[existingIdx].updatedAt || 0).getTime();
+        const incomingTs = new Date(incomingOrder.updatedAt || 0).getTime();
+        if (incomingTs >= existingTs || incomingOrder.status === 'CANCELLED' || incomingOrder.isPaid) {
+          data.orders[existingIdx] = incomingOrder;
+        }
       } else {
         data.orders.unshift(incomingOrder);
       }

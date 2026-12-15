@@ -74,6 +74,7 @@ export const BillingModule: React.FC = () => {
   const [transferTargetTableId, setTransferTargetTableId] = useState<string>('');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showRunningOrders, setShowRunningOrders] = useState(true);
+  const [runningOrdersFilter, setRunningOrdersFilter] = useState<'PORTAL' | 'ALL'>('PORTAL');
 
   // Variant/Modifier Picker state
   const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);
@@ -105,16 +106,23 @@ export const BillingModule: React.FC = () => {
 
   // Auto-purge any corrupted consolidated orders or legacy mock orders from browser memory
   useEffect(() => {
+    const legacyIds = new Set([
+      'ord-qr-1794919536194',
+      'ord-live-01',
+      'ord-live-02',
+      'ord-online-01',
+      'ord-907653',
+    ]);
     const corrupt = orders.filter(
       (o) =>
-        o.id === 'ord-907653' ||
+        legacyIds.has(o.id) ||
         o.id?.startsWith('consolidated') ||
         o.orderNumber?.includes('ALL') ||
         o.orderNumber?.includes('Orders')
     );
     if (corrupt.length > 0) {
       corrupt.forEach((o) => {
-        restroStore.cancelOrder(o.id, 'Purged corrupt/legacy order');
+        restroStore.cancelOrder(o.id, 'Purged legacy mock order');
       });
     }
   }, [orders]);
@@ -126,9 +134,19 @@ export const BillingModule: React.FC = () => {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [orders]);
 
-  const runningOrdersGrandTotal = useMemo(
-    () => runningOrders.reduce((sum, o) => sum + (o.finalTotal || 0), 0),
+  const portalRunningOrders = useMemo(
+    () => runningOrders.filter((o) => o.orderType === 'QR_ORDER'),
     [runningOrders]
+  );
+
+  const displayedRunningOrders = useMemo(
+    () => (runningOrdersFilter === 'PORTAL' ? portalRunningOrders : runningOrders),
+    [runningOrdersFilter, portalRunningOrders, runningOrders]
+  );
+
+  const runningOrdersGrandTotal = useMemo(
+    () => displayedRunningOrders.reduce((sum, o) => sum + (o.finalTotal || 0), 0),
+    [displayedRunningOrders]
   );
 
   // Tables that currently have active orders
@@ -285,10 +303,21 @@ export const BillingModule: React.FC = () => {
       const updatedItems =
         newQty <= 0
           ? activeOrder.items.filter((_, idx) => idx !== itemIndex)
-          : activeOrder.items.map((it, idx) => (idx === itemIndex ? { ...it, quantity: newQty } : it));
+          : activeOrder.items.map((it, idx) =>
+              idx === itemIndex
+                ? {
+                    ...it,
+                    quantity: newQty,
+                    subtotal: it.unitPrice * newQty,
+                    taxAmount: it.unitPrice * newQty * ((it.gstRate || 5) / 100),
+                    total: it.unitPrice * newQty * (1 + (it.gstRate || 5) / 100),
+                  }
+                : it
+            );
 
       if (updatedItems.length === 0) {
         restroStore.cancelOrder(activeOrder.id, 'All items removed by cashier');
+        setSelectedOrderId(null);
         return;
       }
 
@@ -304,7 +333,12 @@ export const BillingModule: React.FC = () => {
         ...activeOrder,
         items: updatedItems,
         subtotal: recalc.subtotal,
+        netAmount: recalc.taxableAmount,
+        cgst: recalc.cgst,
+        sgst: recalc.sgst,
         totalTax: recalc.totalTax,
+        serviceCharge: recalc.serviceCharge,
+        roundOff: recalc.roundOff,
         finalTotal: recalc.finalTotal,
         updatedAt: new Date().toISOString(),
       });
@@ -325,6 +359,7 @@ export const BillingModule: React.FC = () => {
       const updatedItems = activeOrder.items.filter((_, idx) => idx !== itemIndex);
       if (updatedItems.length === 0) {
         restroStore.cancelOrder(activeOrder.id, 'Item removed by cashier');
+        setSelectedOrderId(null);
         return;
       }
       const recalc = calculateOrderFinancials({
@@ -339,7 +374,12 @@ export const BillingModule: React.FC = () => {
         ...activeOrder,
         items: updatedItems,
         subtotal: recalc.subtotal,
+        netAmount: recalc.taxableAmount,
+        cgst: recalc.cgst,
+        sgst: recalc.sgst,
         totalTax: recalc.totalTax,
+        serviceCharge: recalc.serviceCharge,
+        roundOff: recalc.roundOff,
         finalTotal: recalc.finalTotal,
         updatedAt: new Date().toISOString(),
       });
@@ -584,25 +624,53 @@ export const BillingModule: React.FC = () => {
         {/* All Running Orders Panel */}
         {showRunningOrders && (
           <div className="mb-4 p-3.5 rounded-[22px] bg-[#fdfbf7] border border-[#e6d9cc] shadow-xs">
-            <div className="flex items-center justify-between mb-2.5 px-1">
-              <div className="flex items-center gap-2">
-                <span className={`w-2 h-2 rounded-full ${runningOrders.length > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-[#8f5b60]'}`} />
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`w-2 h-2 rounded-full ${displayedRunningOrders.length > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-[#8f5b60]'}`} />
                 <h3 className="text-xs font-extrabold text-[#5c040e] uppercase tracking-wider">
-                  All Running Orders ({runningOrders.length})
+                  Running Orders ({displayedRunningOrders.length})
                 </h3>
+                <div className="inline-flex items-center gap-1 bg-[#f5f0e8] p-0.5 rounded-full border border-[#e6d9cc]">
+                  <button
+                    type="button"
+                    onClick={() => setRunningOrdersFilter('PORTAL')}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${
+                      runningOrdersFilter === 'PORTAL'
+                        ? 'bg-[#5c040e] text-[#f5f0e8]'
+                        : 'text-[#7b3a41] hover:text-[#5c040e]'
+                    }`}
+                  >
+                    Customer Portal ({portalRunningOrders.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRunningOrdersFilter('ALL')}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer ${
+                      runningOrdersFilter === 'ALL'
+                        ? 'bg-[#5c040e] text-[#f5f0e8]'
+                        : 'text-[#7b3a41] hover:text-[#5c040e]'
+                    }`}
+                  >
+                    All Running ({runningOrders.length})
+                  </button>
+                </div>
               </div>
               <div className="text-xs font-extrabold text-[#5c040e] num">
                 Total Running Bill: {formatPrice(runningOrdersGrandTotal)}
               </div>
             </div>
 
-            {runningOrders.length === 0 ? (
+            {displayedRunningOrders.length === 0 ? (
               <div className="py-3 px-4 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc] text-xs text-[#7b3a41] flex items-center justify-between">
-                <span>No running orders right now. Orders placed from customer QR tables or POS will appear here live.</span>
+                <span>
+                  {runningOrdersFilter === 'PORTAL'
+                    ? 'No customer portal orders right now. Orders placed from /order/T-1..T-10 will appear here automatically.'
+                    : 'No running orders right now. Orders placed from customer QR tables or POS will appear here live.'}
+                </span>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-48 overflow-y-auto pr-1">
-                {runningOrders.map((ord) => {
+                {displayedRunningOrders.map((ord) => {
                   const totalQty = ord.items.reduce((sum, it) => sum + (it.quantity || 1), 0);
                   const isCurrent = activeOrder?.id === ord.id;
                   const itemsPreview = ord.items.map((it) => `${it.quantity}× ${it.productName}`).join(', ');
@@ -633,7 +701,7 @@ export const BillingModule: React.FC = () => {
                             </span>
                             {ord.orderType === 'QR_ORDER' && (
                               <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-bold leading-none">
-                                QR
+                                Customer Portal
                               </span>
                             )}
                           </div>
@@ -661,22 +729,36 @@ export const BillingModule: React.FC = () => {
                         <span className="text-[10px] font-bold text-[#7b3a41] uppercase">
                           {ord.status.replace('_', ' ')}
                         </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (ord.tableNumber || ord.tableId) {
-                              setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
-                              setActiveOrderType('DINE_IN');
-                            }
-                            setSelectedOrderId(ord.id);
-                            setPaymentOrder(ord);
-                            setIsPaymentModalOpen(true);
-                          }}
-                          className="px-2.5 py-1 rounded-full bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] text-[10px] font-bold leading-none cursor-pointer transition-colors"
-                        >
-                          Pay &amp; Print
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              restroStore.cancelOrder(ord.id, 'Removed by cashier from Running Orders');
+                              if (selectedOrderId === ord.id) setSelectedOrderId(null);
+                            }}
+                            title="Cancel / remove order"
+                            className="p-1 rounded-full text-[#8f5b60] hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (ord.tableNumber || ord.tableId) {
+                                setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
+                                setActiveOrderType('DINE_IN');
+                              }
+                              setSelectedOrderId(ord.id);
+                              setPaymentOrder(ord);
+                              setIsPaymentModalOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] text-[10px] font-bold leading-none cursor-pointer transition-colors"
+                          >
+                            Pay &amp; Print
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );

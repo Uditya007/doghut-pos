@@ -39,9 +39,12 @@ export default function RestroFlowMain() {
   // Real-time bidirectional synchronization with server API (catches orders from mobile phones)
   React.useEffect(() => {
     let isCancelled = false;
+    let isPolling = false;
     const handledCalls = new Set<string>();
 
     const pollServer = async () => {
+      if (isPolling || isCancelled) return;
+      isPolling = true;
       try {
         const res = await fetch(`/api/orders?t=${Date.now()}`, {
           cache: 'no-store',
@@ -61,6 +64,9 @@ export default function RestroFlowMain() {
           const currentById = new Map(currentStoreOrders.map((o) => [o.id, o]));
 
           const brandNewActiveOrders: Order[] = data.orders.filter((serverOrd: Order) => {
+            if (restroStore.isOrderCancelled(serverOrd.id) || restroStore.isOrderSyncPending(serverOrd.id)) {
+              return false;
+            }
             const isActive =
               serverOrd.status !== 'PAID' &&
               serverOrd.status !== 'COMPLETED' &&
@@ -68,15 +74,17 @@ export default function RestroFlowMain() {
             return !currentById.has(serverOrd.id) && isActive;
           });
 
-          // Reconcile status updates for existing orders (e.g., paid/cancelled from another device)
+          // Reconcile status updates ONLY when server has a strictly newer timestamp and no local sync is pending
           data.orders.forEach((serverOrd: Order) => {
+            if (restroStore.isOrderSyncPending(serverOrd.id)) return;
             const existing = currentById.get(serverOrd.id);
-            if (
-              existing &&
-              (existing.status !== serverOrd.status ||
-                existing.isPaid !== serverOrd.isPaid ||
-                existing.updatedAt !== serverOrd.updatedAt)
-            ) {
+            if (!existing) return;
+
+            if (restroStore.isOrderCancelled(serverOrd.id)) return;
+
+            const serverTs = new Date(serverOrd.updatedAt || 0).getTime();
+            const localTs = new Date(existing.updatedAt || 0).getTime();
+            if (serverTs > localTs) {
               restroStore.saveOrder(serverOrd, { fromServer: true });
             }
           });
@@ -117,15 +125,17 @@ export default function RestroFlowMain() {
           }
         }
 
-        // 2. Sync table statuses and currentOrderId from server
+        // 2. Sync table statuses and currentOrderId from server (ignoring orders pending local sync/cancel)
         if (data.tables && Array.isArray(data.tables)) {
           const localTables = restroStore.getState().tables;
           data.tables.forEach((srvTable: Table) => {
             const loc = localTables.find((lt) => lt.id === srvTable.id || lt.number === srvTable.number);
-            if (
-              loc &&
-              (loc.status !== srvTable.status || loc.currentOrderId !== srvTable.currentOrderId)
-            ) {
+            if (!loc) return;
+            if (loc.currentOrderId && restroStore.isOrderSyncPending(loc.currentOrderId)) return;
+            if (srvTable.currentOrderId && (restroStore.isOrderSyncPending(srvTable.currentOrderId) || restroStore.isOrderCancelled(srvTable.currentOrderId))) {
+              return;
+            }
+            if (loc.status !== srvTable.status || loc.currentOrderId !== srvTable.currentOrderId) {
               restroStore.updateTable(loc.id, {
                 status: srvTable.status,
                 currentOrderId: srvTable.currentOrderId,
@@ -156,7 +166,10 @@ export default function RestroFlowMain() {
             }
           }
         }
-      } catch (err) {}
+      } catch (err) {
+      } finally {
+        isPolling = false;
+      }
     };
 
     const interval = setInterval(pollServer, 800);

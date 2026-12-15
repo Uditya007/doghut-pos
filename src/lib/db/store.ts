@@ -41,10 +41,19 @@ export interface AppState {
 }
 
 const STORAGE_KEY = 'RESTROFLOW_SYSTEM_STATE_V4';
+const LEGACY_MOCK_ORDER_IDS = new Set([
+  'ord-qr-1794919536194',
+  'ord-live-01',
+  'ord-live-02',
+  'ord-online-01',
+  'ord-907653',
+]);
 
 class Store {
   private state: AppState;
   private listeners: Set<() => void> = new Set();
+  private pendingOrderSyncs: Map<string, number> = new Map();
+  private cancelledOrderIds: Set<string> = new Set();
 
   private syncChannel: BroadcastChannel | null = null;
 
@@ -92,11 +101,11 @@ class Store {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          // Purge any corrupted consolidated orders or legacy test orders
+          // Purge any corrupted consolidated orders or legacy mock orders
           if (parsed.orders && Array.isArray(parsed.orders)) {
             parsed.orders = parsed.orders.filter(
               (o: any) =>
-                o.id !== 'ord-907653' &&
+                !LEGACY_MOCK_ORDER_IDS.has(o.id) &&
                 !o.id?.startsWith('consolidated') &&
                 !o.orderNumber?.includes('ALL') &&
                 !o.orderNumber?.includes('Orders')
@@ -104,8 +113,8 @@ class Store {
           }
           if (parsed.tables && Array.isArray(parsed.tables)) {
             parsed.tables = parsed.tables.map((t: any) => {
-              if (t.currentOrderId === 'ord-907653') {
-                return { ...t, currentOrderId: 'ord-qr-1794919536194' };
+              if (t.currentOrderId && LEGACY_MOCK_ORDER_IDS.has(t.currentOrderId)) {
+                return { ...t, status: 'AVAILABLE', currentOrderId: undefined, occupiedSince: undefined };
               }
               return t;
             });
@@ -249,13 +258,38 @@ class Store {
 
   // --- Order & POS Workflows ---
 
+  public isOrderSyncPending(orderId: string): boolean {
+    const startedAt = this.pendingOrderSyncs.get(orderId);
+    if (!startedAt) return false;
+    if (Date.now() - startedAt > 10000) {
+      this.pendingOrderSyncs.delete(orderId);
+      return false;
+    }
+    return true;
+  }
+
+  public isOrderCancelled(orderId: string): boolean {
+    return this.cancelledOrderIds.has(orderId) || LEGACY_MOCK_ORDER_IDS.has(orderId);
+  }
+
   private syncOrderToServer(order: Order) {
     if (typeof window === 'undefined') return;
+    this.pendingOrderSyncs.set(order.id, Date.now());
+    if (order.status === 'CANCELLED') {
+      this.cancelledOrderIds.add(order.id);
+    }
+
     fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'UPDATE_ORDER', order }),
-    }).catch((err) => console.error('Order server sync error:', err));
+    })
+      .catch((err) => console.error('Order server sync error:', err))
+      .finally(() => {
+        setTimeout(() => {
+          this.pendingOrderSyncs.delete(order.id);
+        }, 1500);
+      });
   }
 
   public saveOrder(order: Order, options?: { isOffline?: boolean; autoTableAssign?: boolean; fromServer?: boolean }) {
@@ -709,6 +743,9 @@ class Store {
   public cancelOrder(orderId: string, reason = 'Order cleared by Cashier') {
     const order = this.state.orders.find((o) => o.id === orderId);
     if (!order) return;
+
+    this.cancelledOrderIds.add(orderId);
+    this.pendingOrderSyncs.set(orderId, Date.now());
 
     // Free table if dine-in
     let updatedTables = [...this.state.tables];
