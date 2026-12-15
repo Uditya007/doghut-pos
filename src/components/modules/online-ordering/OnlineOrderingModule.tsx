@@ -137,17 +137,17 @@ export const OnlineOrderingModule: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <button
               onClick={handleSimulateIncomingOrder}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-white font-bold text-xs shadow-sm transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-white font-bold text-xs shadow-sm transition-colors cursor-pointer"
             >
               <Bell className="w-4 h-4 text-white" />
               <span>Simulate Swiggy Order</span>
             </button>
 
             {/* Sub-tabs */}
-            <div className="flex bg-[#f5f0e8] p-1 rounded-xl border border-[#e6d9cc] text-xs">
+            <div className="flex flex-wrap bg-[#f5f0e8] p-1 rounded-xl border border-[#e6d9cc] text-xs gap-1">
               <button
                 onClick={() => setActiveTab('INBOX')}
                 className={`px-3.5 py-2 rounded-lg font-semibold transition-colors cursor-pointer ${
@@ -179,9 +179,9 @@ export const OnlineOrderingModule: React.FC = () => {
 
       {/* TAB 1: CENTRAL ORDER INBOX */}
       {activeTab === 'INBOX' && (
-        <div className="flex-1 flex overflow-hidden p-6 gap-6">
+        <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden p-3 sm:p-6 gap-4 sm:gap-6">
           {/* New Pending Acceptance Column */}
-          <div className="w-1/2 flex flex-col bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm overflow-hidden">
+          <div className="w-full lg:w-1/2 flex flex-col bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm overflow-hidden shrink-0 lg:shrink">
             <div className="p-4 border-b border-[#efe6da] bg-[#fcfdfe] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Inbox className="w-5 h-5 text-[#5c040e]" />
@@ -253,7 +253,7 @@ export const OnlineOrderingModule: React.FC = () => {
           </div>
 
           {/* In Kitchen / Out For Delivery Column */}
-          <div className="w-1/2 flex flex-col bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm overflow-hidden">
+          <div className="w-full lg:w-1/2 flex flex-col bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm overflow-hidden shrink-0 lg:shrink">
             <div className="p-4 border-b border-[#efe6da] bg-[#fcfdfe] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ChefHat className="w-5 h-5 text-[#5c040e]" />
@@ -307,9 +307,9 @@ export const OnlineOrderingModule: React.FC = () => {
 
       {/* TAB 2: QR TABLE ORDERING */}
       {activeTab === 'QR_MANAGER' && (
-        <div className="flex-1 p-6 flex flex-col md:flex-row gap-6 overflow-hidden">
+        <div className="flex-1 p-3 sm:p-6 flex flex-col lg:flex-row gap-4 sm:gap-6 overflow-y-auto lg:overflow-hidden">
           {/* Table selector list */}
-          <div className="w-72 bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm flex flex-col shrink-0 overflow-hidden">
+          <div className="w-full lg:w-72 bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm flex flex-col shrink-0 overflow-hidden max-h-60 lg:max-h-none">
             <div className="p-4 border-b border-[#efe6da] bg-[#fcfdfe] font-bold text-xs text-[#5c040e]">
               Select Table to Generate QR
             </div>

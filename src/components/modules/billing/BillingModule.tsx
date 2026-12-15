@@ -14,7 +14,8 @@ import {
   Scan,
   QrCode,
   Bell,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
@@ -75,6 +76,7 @@ export const BillingModule: React.FC = () => {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showRunningOrders, setShowRunningOrders] = useState(true);
   const [runningOrdersFilter, setRunningOrdersFilter] = useState<'PORTAL' | 'ALL'>('PORTAL');
+  const [isMobileBillOpen, setIsMobileBillOpen] = useState(false);
 
   // Variant/Modifier Picker state
   const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);
@@ -468,30 +470,30 @@ export const BillingModule: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-[#f5f0e8] select-none p-5 gap-5">
+    <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-[#f5f0e8] select-none p-3 sm:p-4 lg:p-5 gap-4 lg:gap-5 pb-24 md:pb-20 lg:pb-5">
       {/* ============================================================== */}
       {/* CENTER WORKSPACE: SEARCH, CATEGORIES, & PRODUCT CARDS GRID */}
       {/* ============================================================== */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 lg:overflow-hidden">
         {/* Top Search & Filter Bar */}
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div className="flex items-center gap-4 flex-1">
-            <div className="relative w-80">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4 mb-3 sm:mb-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-1 min-w-0">
+            <div className="relative w-full sm:w-64 lg:w-72">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search category or menu"
-                className="w-full pl-5 pr-11 py-2.5 rounded-full bg-white border border-[#e6d9cc] text-xs text-[#5c040e] placeholder-[#8f5b60] outline-none shadow-sm focus:border-[#5c040e]"
+                className="w-full pl-4 pr-10 py-2.5 rounded-full bg-white border border-[#e6d9cc] text-sm sm:text-xs text-[#5c040e] placeholder-[#8f5b60] outline-none shadow-sm focus:border-[#5c040e]"
               />
-              <Search className="w-4 h-4 text-[#8f5b60] absolute right-4 top-3 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#8f5b60] absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
 
             {/* Running Orders Summary Toggle */}
             <button
               type="button"
               onClick={() => setShowRunningOrders((prev) => !prev)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                 runningOrders.length > 0
                   ? 'bg-[#5c040e] text-[#f5f0e8] border-[#5c040e] shadow-xs'
                   : 'bg-[#fdfbf7] border-[#e6d9cc] text-[#7b3a41]'
@@ -513,7 +515,7 @@ export const BillingModule: React.FC = () => {
                 setTimeout(() => setAudioStatus('ready'), 2500);
               }}
               title="Click to test restaurant order bell sound & unlock browser audio"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                 audioStatus === 'tested'
                   ? 'bg-emerald-500 text-white border-emerald-500 shadow-xs scale-105'
                   : 'bg-white border-[#e6d9cc] hover:border-[#5c040e] text-[#7b3a41] hover:text-[#5c040e]'
@@ -526,10 +528,10 @@ export const BillingModule: React.FC = () => {
 
           {/* Quick Table Selector & Scanner Trigger */}
           {activeOrderType === 'DINE_IN' && (
-            <div className="relative flex items-center gap-2">
+            <div className="relative flex items-center gap-2 shrink-0">
               <button
                 onClick={() => setShowTableSelector(!showTableSelector)}
-                className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#fdfbf7] border border-[#e6d9cc] text-xs font-semibold text-[#5c040e] hover:bg-[#efe6da] shadow-sm transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#fdfbf7] border border-[#e6d9cc] text-xs font-semibold text-[#5c040e] hover:bg-[#efe6da] shadow-sm transition-colors cursor-pointer"
               >
                 <Layers className="w-3.5 h-3.5 text-[#5c040e]" />
                 <span>Table: {selectedTable ? selectedTable.number : 'Select'}</span>
@@ -546,7 +548,7 @@ export const BillingModule: React.FC = () => {
               </button>
 
               {showTableSelector && (
-                <div className="absolute right-0 top-full mt-2 w-72 bg-[#fdfbf7] border border-[#e6d9cc] rounded-2xl shadow-xl p-3 z-50">
+                <div className="absolute left-0 lg:left-auto lg:right-0 top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-[#fdfbf7] border border-[#e6d9cc] rounded-2xl shadow-xl p-3 z-50">
                   <div className="flex items-center justify-between mb-2 px-1">
                     <span className="text-[11px] font-semibold text-[#8f5b60]">Floor Plan (Table 1 – Table 10)</span>
                     <button
@@ -685,6 +687,9 @@ export const BillingModule: React.FC = () => {
                           setActiveOrderType(ord.orderType === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN');
                         }
                         setSelectedOrderId(ord.id);
+                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                          setIsMobileBillOpen(true);
+                        }
                       }}
                       className={`p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                         isCurrent
@@ -800,9 +805,9 @@ export const BillingModule: React.FC = () => {
           </span>
         </div>
 
-        {/* Products Grid (White Rounded Cards with Large Circular Dish Image) */}
-        <div className="flex-1 overflow-y-auto pr-1">
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-5 pb-6">
+        {/* Products Grid */}
+        <div className="flex-1 lg:overflow-y-auto pr-0 lg:pr-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5 pb-6">
             {filteredProducts.map((prod) => {
               const displayImage = prod.imageUrl || 'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=400';
               const availabilityText = stockLookup[prod.id] || 'Freshly Prepared';
@@ -811,10 +816,10 @@ export const BillingModule: React.FC = () => {
                 <div
                   key={prod.id}
                   onClick={() => handleItemClick(prod)}
-                  className="bg-[#fdfbf7] rounded-[28px] p-5 border border-[#e6d9cc] hover:border-[#5c040e]/40 hover:shadow-md transition-colors transition-shadow cursor-pointer flex flex-col items-center text-center group active:scale-[0.99]"
+                  className="bg-[#fdfbf7] rounded-[22px] sm:rounded-[28px] p-3 sm:p-5 border border-[#e6d9cc] hover:border-[#5c040e]/40 hover:shadow-md transition-colors transition-shadow cursor-pointer flex flex-col items-center text-center group active:scale-[0.99]"
                 >
                   {/* Round Dish Food Image */}
-                  <div className="w-36 h-36 rounded-full overflow-hidden mb-4 shadow-sm group-hover:scale-105 transition-transform bg-[#f5f0e8] flex items-center justify-center">
+                  <div className="w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-full overflow-hidden mb-3 sm:mb-4 shadow-sm group-hover:scale-105 transition-transform bg-[#f5f0e8] flex items-center justify-center">
                     <img
                       src={displayImage}
                       alt={prod.name}
@@ -823,17 +828,17 @@ export const BillingModule: React.FC = () => {
                   </div>
 
                   {/* Title */}
-                  <h3 className="font-bold text-[15px] text-[#5c040e] leading-snug line-clamp-1 mb-1">
+                  <h3 className="font-bold text-xs sm:text-[15px] text-[#5c040e] leading-snug line-clamp-1 mb-1">
                     {prod.name}
                   </h3>
 
                   {/* Price */}
-                  <div className="text-base font-extrabold text-[#5c040e] num mb-1">
+                  <div className="text-sm sm:text-base font-extrabold text-[#5c040e] num mb-1">
                     {formatPrice(prod.basePrice)}
                   </div>
 
                   {/* Availability / Portions Available */}
-                  <div className="text-[11px] text-[#8f5b60] font-medium">
+                  <div className="text-[10px] sm:text-[11px] text-[#8f5b60] font-medium">
                     {availabilityText}
                   </div>
                 </div>
@@ -843,86 +848,125 @@ export const BillingModule: React.FC = () => {
         </div>
       </div>
 
-      {/* ============================================================== */}
-      {/* RIGHT PANEL: CURRENT ORDERS & RUNNING BILL (MATCHING SCREENSHOT) */}
-      {/* ============================================================== */}
-      <div className="w-[360px] bg-[#fdfbf7] rounded-[32px] border border-[#e6d9cc] flex flex-col shadow-sm shrink-0 overflow-hidden">
-        {/* Header: Current Orders #<orderNumber> | Table <tableNumber> */}
-        <div className="p-6 pb-3">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <div className="text-xs text-[#8f5b60] font-medium">Current Orders</div>
-              <div className="text-xl font-extrabold text-[#5c040e] mt-0.5 flex items-center gap-2">
-                <span>
-                  {activeOrder
-                    ? activeOrder.orderNumber.startsWith('#')
-                      ? activeOrder.orderNumber
-                      : `#${activeOrder.orderNumber}`
-                    : draftItems.length > 0
-                    ? '#Draft'
-                    : '#New'}
-                </span>
-                {activeOrder?.orderType === 'QR_ORDER' && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold tracking-normal uppercase">
-                    Live QR
-                  </span>
-                )}
-                {activeOrder && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (confirm(`Clear and cancel Order ${activeOrder.orderNumber}? Table ${selectedTable?.number} will be freed.`)) {
-                        restroStore.cancelOrder(activeOrder.id, 'Cashier cancelled order');
-                      }
-                    }}
-                    title="Clear / Cancel this order and free table"
-                    className="p-1 rounded-lg text-[#8f5b60] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-                {!activeOrder && draftItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setDraftItems([])}
-                    title="Clear draft items"
-                    className="p-1 rounded-lg text-[#8f5b60] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
+      {/* Mobile Floating Current Order / Bill Bar */}
+      <div className="lg:hidden fixed bottom-[62px] md:bottom-3 inset-x-3 z-30 pointer-events-none">
+        <button
+          type="button"
+          onClick={() => setIsMobileBillOpen(true)}
+          className="pointer-events-auto w-full py-3 px-4 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] shadow-xl border border-[#f5f0e8]/20 flex items-center justify-between gap-2 text-xs font-bold cursor-pointer"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="px-2 py-0.5 rounded-full bg-[#f5f0e8] text-[#5c040e] text-[10px] font-black shrink-0">
+              {activeOrderType === 'DINE_IN' ? selectedTable?.number || 'T1' : 'TAKE'}
+            </span>
+            <span className="truncate">
+              {currentItems.length > 0
+                ? `${currentItems.reduce((acc, it) => acc + it.quantity, 0)} items • View Bill & Pay`
+                : 'Open Current Bill / QR Standee'}
+            </span>
+          </div>
+          <span className="text-sm font-extrabold num shrink-0">
+            {formatPrice(financials.finalTotal)}
+          </span>
+        </button>
+      </div>
 
-            <div className="flex items-center gap-2">
-              <div className="text-right">
-                <div className="text-xs text-[#8f5b60] font-medium">Table</div>
-                <div className="text-xl font-extrabold text-[#5c040e] mt-0.5">
-                  {activeOrderType === 'DINE_IN' ? selectedTable?.number || 'T1' : 'T1'}
+      {/* ============================================================== */}
+      {/* RIGHT PANEL: CURRENT ORDERS & RUNNING BILL                     */}
+      {/* ============================================================== */}
+      <div
+        className={`${
+          isMobileBillOpen
+            ? 'fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end justify-center'
+            : 'hidden'
+        } lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:backdrop-blur-none lg:flex lg:w-[360px] lg:shrink-0`}
+      >
+        <div className="w-full lg:w-[360px] max-h-[90dvh] lg:max-h-none lg:h-full bg-[#fdfbf7] rounded-t-[28px] lg:rounded-[32px] border border-[#e6d9cc] flex flex-col shadow-2xl lg:shadow-sm overflow-hidden">
+          {/* Header: Current Orders #<orderNumber> | Table <tableNumber> */}
+          <div className="p-4 sm:p-6 pb-3">
+            <div className="flex items-start justify-between mb-3 sm:mb-4">
+              <div>
+                <div className="text-xs text-[#8f5b60] font-medium">Current Orders</div>
+                <div className="text-lg sm:text-xl font-extrabold text-[#5c040e] mt-0.5 flex items-center gap-2">
+                  <span>
+                    {activeOrder
+                      ? activeOrder.orderNumber.startsWith('#')
+                        ? activeOrder.orderNumber
+                        : `#${activeOrder.orderNumber}`
+                      : draftItems.length > 0
+                      ? '#Draft'
+                      : '#New'}
+                  </span>
+                  {activeOrder?.orderType === 'QR_ORDER' && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold tracking-normal uppercase">
+                      Live QR
+                    </span>
+                  )}
+                  {activeOrder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirm(`Clear and cancel Order ${activeOrder.orderNumber}? Table ${selectedTable?.number} will be freed.`)) {
+                          restroStore.cancelOrder(activeOrder.id, 'Cashier cancelled order');
+                        }
+                      }}
+                      title="Clear / Cancel this order and free table"
+                      className="p-1 rounded-lg text-[#8f5b60] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                  {!activeOrder && draftItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDraftItems([])}
+                      title="Clear draft items"
+                      className="p-1 rounded-lg text-[#8f5b60] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* Generate / View Customer Table QR Standee */}
-              <button
-                type="button"
-                onClick={() => setIsQRStandeeOpen(true)}
-                title="Generate Customer Table QR Standee & Open Site"
-                className="w-10 h-10 rounded-2xl bg-[#f6e8ea] hover:bg-[#ebd6d9] text-[#5c040e] border border-[#dcb7bc] flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
-              >
-                <QrCode className="w-5 h-5 group-hover:scale-110 transition-transform" />
-              </button>
+              <div className="flex items-center gap-2">
+                <div className="text-right">
+                  <div className="text-xs text-[#8f5b60] font-medium">Table</div>
+                  <div className="text-lg sm:text-xl font-extrabold text-[#5c040e] mt-0.5">
+                    {activeOrderType === 'DINE_IN' ? selectedTable?.number || 'T1' : 'T1'}
+                  </div>
+                </div>
 
-              {/* Optical Scanner right next to Table in Order */}
-              <button
-                type="button"
-                onClick={() => setIsScannerModalOpen(true)}
-                title="Scan Table QR Code or Barcode to Order"
-                className="w-10 h-10 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
-              >
-                <Scan className="w-5 h-5 group-hover:scale-110 transition-transform text-[#f5f0e8]" />
-              </button>
+                {/* Generate / View Customer Table QR Standee */}
+                <button
+                  type="button"
+                  onClick={() => setIsQRStandeeOpen(true)}
+                  title="Generate Customer Table QR Standee & Open Site"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#f6e8ea] hover:bg-[#ebd6d9] text-[#5c040e] border border-[#dcb7bc] flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
+                >
+                  <QrCode className="w-4 h-4 sm:w-5 sm:h-5 group-hover:scale-110 transition-transform" />
+                </button>
+
+                {/* Optical Scanner right next to Table in Order */}
+                <button
+                  type="button"
+                  onClick={() => setIsScannerModalOpen(true)}
+                  title="Scan Table QR Code or Barcode to Order"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
+                >
+                  <Scan className="w-4 h-4 sm:w-5 sm:h-5 group-hover:scale-110 transition-transform text-[#f5f0e8]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsMobileBillOpen(false)}
+                  aria-label="Close bill panel"
+                  className="lg:hidden w-9 h-9 rounded-2xl bg-[#f5f0e8] text-[#5c040e] border border-[#e6d9cc] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-          </div>
 
           {activeOrder && (activeOrder.customerName || activeOrder.customerPhone) && (
             <div className="mb-3 px-3 py-2 rounded-xl bg-[#f5f0e8] border border-[#e6d9cc] flex items-center justify-between text-[11px]">
@@ -1048,7 +1092,7 @@ export const BillingModule: React.FC = () => {
         </div>
 
         {/* Bottom Financial Summary: Items, Tax, Total */}
-        <div className="p-6 border-t border-[#efe6da] bg-[#fdfbf7] space-y-2">
+        <div className="p-4 sm:p-6 border-t border-[#efe6da] bg-[#fdfbf7] space-y-2 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:pb-6">
           <div className="flex justify-between text-xs text-[#7b3a41]">
             <span>Items ({currentItems.reduce((acc, it) => acc + it.quantity, 0)})</span>
             <span className="font-semibold text-[#5c040e] num">{formatPrice(financials.subtotal)}</span>
@@ -1099,6 +1143,7 @@ export const BillingModule: React.FC = () => {
                   targetOrder = handleFireKOT();
                 }
                 if (targetOrder) {
+                  setIsMobileBillOpen(false);
                   setPaymentOrder(targetOrder);
                   setIsPaymentModalOpen(true);
                 }
@@ -1110,6 +1155,7 @@ export const BillingModule: React.FC = () => {
               <span>Payment Received &amp; Print Bill</span>
             </button>
           </div>
+        </div>
         </div>
       </div>
 

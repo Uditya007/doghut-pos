@@ -70,9 +70,9 @@ export const CrmModule: React.FC = () => {
       </div>
 
       {/* Main Container */}
-      <div className="flex-1 flex overflow-hidden p-6 gap-6">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden p-3 sm:p-6 gap-4 sm:gap-6">
         {/* Customer Directory List */}
-        <div className="w-96 bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm flex flex-col shrink-0 overflow-hidden">
+        <div className="w-full lg:w-96 bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm flex flex-col shrink-0 overflow-hidden max-h-72 lg:max-h-none">
           {/* Search & Filter */}
           <div className="p-4 border-b border-[#efe6da] bg-[#fcfdfe] space-y-3">
             <div className="relative">

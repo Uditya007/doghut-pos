@@ -193,8 +193,8 @@ export default function RestroFlowMain() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#f5f0e8] font-sans antialiased text-[#5c040e]">
-      {/* 1. Persistent Left Navigation Sidebar */}
+    <div className="flex flex-col md:flex-row min-h-dvh md:h-dvh w-full overflow-x-hidden md:overflow-hidden bg-[#f5f0e8] font-sans antialiased text-[#5c040e]">
+      {/* 1. Persistent Left Navigation Sidebar (Desktop) & Bottom Bar (Mobile) */}
       <Sidebar 
         activeModule={activeModule} 
         onSelectModule={setActiveModule}
@@ -202,13 +202,30 @@ export default function RestroFlowMain() {
       />
 
       {/* 2. Main Content Workspace */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Show Top Header for non-billing modules or alert banner */}
+      <div className="flex-1 flex flex-col min-w-0 md:overflow-hidden">
+        {/* Mobile Brand Header when on Billing (since desktop hides Header on Billing) */}
+        {activeModule === 'billing' && (
+          <div className="md:hidden bg-[#5c040e] text-[#f5f0e8] px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-[#42030a] shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <img src="/doghut-logo-transparent.png" alt="दोghut" className="h-7 w-auto object-contain shrink-0" />
+              <span className="text-xs font-bold tracking-wide truncate">दोghut POS</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsShiftModalOpen(true)}
+              className="px-2.5 py-1 rounded-full bg-[#f5f0e8]/15 border border-[#f5f0e8]/25 text-[11px] font-bold whitespace-nowrap"
+            >
+              Shift &amp; Register
+            </button>
+          </div>
+        )}
+
+        {/* Show Top Header for non-billing modules */}
         {activeModule !== 'billing' && (
           <Header onOpenShiftModal={() => setIsShiftModalOpen(true)} />
         )}
 
-        {/* Global Toast Alert Notification with Click-to-Play Audio & Select Table */}
+        {/* Global Toast Alert Notification with Click-to-Play Audio */}
         {notification && (
           <div
             onClick={() => {
@@ -216,11 +233,11 @@ export default function RestroFlowMain() {
               playOrderBellSound();
             }}
             title="Click notification to test chime sound"
-            className="px-6 py-2.5 bg-[#fdfbf7] border-b border-[#e6d9cc] flex items-center justify-between text-xs z-40 shadow-sm animate-in slide-in-from-top-2 cursor-pointer hover:bg-[#f6e8ea]/50 transition-colors"
+            className="px-3 sm:px-6 py-2.5 bg-[#fdfbf7] border-b border-[#e6d9cc] flex flex-wrap items-center justify-between gap-2 text-xs z-40 shadow-sm animate-in slide-in-from-top-2 cursor-pointer hover:bg-[#f6e8ea]/50 transition-colors"
           >
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <span
-                className={`w-2.5 h-2.5 rounded-full ${
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                   notification.type === 'success'
                     ? 'bg-emerald-500 animate-pulse'
                     : notification.type === 'warn'
@@ -230,10 +247,10 @@ export default function RestroFlowMain() {
                     : 'bg-blue-500'
                 }`}
               />
-              <span className="font-bold text-[#5c040e]">{notification.title}:</span>
-              <span className="text-[#7b3a41]">{notification.message}</span>
+              <span className="font-bold text-[#5c040e] shrink-0">{notification.title}:</span>
+              <span className="text-[#7b3a41] truncate">{notification.message}</span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               <span className="text-[11px] text-[#5c040e] font-bold flex items-center gap-1">
                 <span>🔊 Ring Chime</span>
               </span>
@@ -242,7 +259,7 @@ export default function RestroFlowMain() {
                   e.stopPropagation();
                   restroStore.clearNotification();
                 }}
-                className="text-[#8f5b60] hover:text-[#5c040e] font-bold ml-2 text-sm"
+                className="text-[#8f5b60] hover:text-[#5c040e] font-bold ml-1 text-sm"
               >
                 ✕
               </button>
@@ -251,7 +268,7 @@ export default function RestroFlowMain() {
         )}
 
         {/* Dynamic Module Content View */}
-        <main className="flex-1 flex overflow-hidden">
+        <main className="flex-1 flex flex-col min-w-0 overflow-y-auto md:overflow-hidden pb-16 md:pb-0">
           {activeModule === 'billing' && <BillingModule />}
           {activeModule === 'inventory' && <InventoryModule />}
           {activeModule === 'online-ordering' && <OnlineOrderingModule />}

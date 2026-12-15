@@ -84,8 +84,8 @@ export const TableScannerModal: React.FC<TableScannerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 select-none">
-      <div className="bg-white border border-[#e6d9cc] rounded-[28px] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4 select-none">
+      <div className="bg-white border border-[#e6d9cc] rounded-t-[28px] sm:rounded-[28px] w-full max-w-lg max-h-[90dvh] shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#e6d9cc] flex items-center justify-between bg-white">
           <div className="flex items-center gap-3">
@@ -161,7 +161,7 @@ export const TableScannerModal: React.FC<TableScannerModalProps> = ({
             </div>
             <button
               type="submit"
-              className="px-4 py-2.5 rounded-xl bg-[#5c040e] hover:bg-[#d94e08] text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap"
+              className="px-4 py-2.5 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-white text-xs font-bold shadow-sm transition-colors whitespace-nowrap"
             >
               Simulate Scan
             </button>
@@ -174,7 +174,7 @@ export const TableScannerModal: React.FC<TableScannerModalProps> = ({
               <span className="text-[11px] text-[#8f5b60]">10 Tables Ready</span>
             </div>
 
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {tables.map((t) => (
                 <button
                   key={t.id}

@@ -102,9 +102,9 @@ export const CaptainModule: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center bg-[#f5f0e8] p-4 select-none">
+    <div className="flex-1 flex flex-col items-center justify-center bg-[#f5f0e8] p-2 sm:p-4 select-none">
       {/* Mobile Device Frame Simulation */}
-      <div className="w-full max-w-sm h-[780px] bg-white border-8 border-[#5c040e] rounded-[44px] shadow-2xl flex flex-col overflow-hidden relative">
+      <div className="w-full max-w-sm h-[calc(100dvh-10rem)] sm:h-[780px] bg-white border-4 sm:border-8 border-[#5c040e] rounded-[28px] sm:rounded-[44px] shadow-2xl flex flex-col overflow-hidden relative">
         {/* Mobile Top Bar */}
         <div className="h-10 bg-[#5c040e] px-6 flex items-center justify-between text-[11px] text-[#8f5b60] font-bold shrink-0">
           <span className="text-white">14:52</span>

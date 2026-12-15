@@ -31,26 +31,26 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
   };
 
   return (
-    <header className="h-16 bg-[#fdfbf7] border-b border-[#e6d9cc] flex items-center justify-between px-6 shrink-0 select-none">
+    <header className="min-h-14 py-2 bg-[#fdfbf7] border-b border-[#e6d9cc] flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 shrink-0 select-none">
       {/* Left: Outlet & Stock Indicator */}
-      <div className="flex items-center gap-4 flex-1 max-w-xl">
+      <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
         {/* Outlet Switcher */}
-        <div className="relative">
+        <div className="relative min-w-0">
           <button
             onClick={() => setShowOutletDropdown(!showOutletDropdown)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#f5f0e8] hover:bg-[#efe6da] border border-[#e6d9cc] text-[#5c040e] transition-colors"
+            className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#f5f0e8] hover:bg-[#efe6da] border border-[#e6d9cc] text-[#5c040e] transition-colors max-w-full"
           >
-            <Building2 className="w-4 h-4 text-[#5c040e]" />
-            <div className="text-left">
-              <div className="text-xs font-bold leading-tight">
+            <Building2 className="w-4 h-4 text-[#5c040e] shrink-0" />
+            <div className="text-left min-w-0">
+              <div className="text-xs font-bold leading-tight truncate max-w-[140px] sm:max-w-[260px]">
                 {currentOutlet.name}
               </div>
             </div>
-            <ChevronDown className="w-3.5 h-3.5 text-[#8f5b60] ml-1" />
+            <ChevronDown className="w-3.5 h-3.5 text-[#8f5b60] ml-0.5 shrink-0" />
           </button>
 
           {showOutletDropdown && (
-            <div className="absolute top-full left-0 mt-2 w-72 bg-[#fdfbf7] border border-[#e6d9cc] rounded-2xl shadow-xl py-2 z-50">
+            <div className="absolute top-full left-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-[#fdfbf7] border border-[#e6d9cc] rounded-2xl shadow-xl py-2 z-50">
               <div className="px-3 py-1.5 text-[11px] font-semibold text-[#7b3a41] border-b border-[#efe6da]">
                 Switch Restaurant Outlet
               </div>
@@ -80,19 +80,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
 
         {/* Global Out of Stock Alert Indicator */}
         {lowStockCount > 0 && (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5c040e] bg-[#f6e8ea] px-3 py-1.5 rounded-full border border-[#dcb7bc]">
-            <AlertCircle className="w-3.5 h-3.5" />
+          <div className="hidden lg:flex items-center gap-1.5 text-xs font-semibold text-[#5c040e] bg-[#f6e8ea] px-3 py-1.5 rounded-full border border-[#dcb7bc] whitespace-nowrap">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             <span>{lowStockCount} items low / out of stock</span>
           </div>
         )}
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {/* Offline / Online status indicator */}
         <button
           onClick={handleToggleOnline}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+          className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
             isOnline
               ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#16a34a]'
               : 'bg-[#fef2f2] border-[#fecaca] text-[#dc2626]'
@@ -100,12 +100,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
         >
           {isOnline ? (
             <>
-              <Wifi className="w-3.5 h-3.5" />
-              <span>Online</span>
+              <Wifi className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Online</span>
             </>
           ) : (
             <>
-              <WifiOff className="w-3.5 h-3.5" />
+              <WifiOff className="w-3.5 h-3.5 shrink-0" />
               <span>Offline ({offlineQueue.length})</span>
             </>
           )}
@@ -114,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
         {/* Shift Drawer Button */}
         <button
           onClick={onOpenShiftModal}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#f5f0e8] hover:bg-[#efe6da] border border-[#e6d9cc] text-[#5c040e] text-xs font-medium transition-colors"
+          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#f5f0e8] hover:bg-[#efe6da] border border-[#e6d9cc] text-[#5c040e] text-xs font-medium transition-colors"
         >
           <Coins className="w-3.5 h-3.5 text-[#5c040e]" />
           <span>Shift #{currentShift?.id.slice(-4) || 'None'}</span>
@@ -124,13 +124,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
         <div className="relative">
           <button
             onClick={() => setShowUserDropdown(!showUserDropdown)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#f5f0e8] hover:bg-[#efe6da] border border-[#e6d9cc] text-[#5c040e] text-xs transition-colors"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#f5f0e8] hover:bg-[#efe6da] border border-[#e6d9cc] text-[#5c040e] text-xs transition-colors"
           >
-            <div className="w-6 h-6 rounded-full bg-[#5c040e] text-[#f5f0e8] font-bold flex items-center justify-center text-[10px]">
+            <div className="w-6 h-6 rounded-full bg-[#5c040e] text-[#f5f0e8] font-bold flex items-center justify-center text-[10px] shrink-0">
               {currentUser.name.charAt(0)}
             </div>
-            <span className="font-semibold">{currentUser.name}</span>
-            <ChevronDown className="w-3 h-3 text-[#8f5b60]" />
+            <span className="font-semibold hidden sm:inline">{currentUser.name}</span>
+            <ChevronDown className="w-3 h-3 text-[#8f5b60] shrink-0" />
           </button>
 
           {showUserDropdown && (

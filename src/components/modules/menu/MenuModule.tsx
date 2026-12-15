@@ -95,9 +95,9 @@ export const MenuModule: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <div className="p-4 border-b border-[#efe6da] bg-white flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="relative w-80">
+      <div className="p-3 sm:p-4 border-b border-[#efe6da] bg-white flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
+          <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-[#8f5b60] absolute left-3.5 top-3" />
             <input
               type="text"
@@ -137,9 +137,9 @@ export const MenuModule: React.FC = () => {
       </div>
 
       {/* Catalog Table */}
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="rounded-[24px] border border-[#e6d9cc] bg-white overflow-hidden shadow-sm">
-          <table className="w-full text-left text-xs border-collapse">
+      <div className="flex-1 overflow-y-auto p-3 sm:p-6">
+        <div className="rounded-[24px] border border-[#e6d9cc] bg-white overflow-x-auto shadow-sm">
+          <table className="w-full min-w-[700px] text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-[#efe6da] bg-[#f5f0e8] text-[#7b3a41] font-bold text-[11px]">
                 <th className="p-4">Product Details</th>

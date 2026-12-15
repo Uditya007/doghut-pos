@@ -131,10 +131,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white border border-[#e6d9cc] rounded-[28px] w-full max-w-xl shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4">
+      <div className="bg-white border border-[#e6d9cc] rounded-t-[28px] sm:rounded-[28px] w-full max-w-xl max-h-[90dvh] shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#e6d9cc] flex items-center justify-between bg-white">
+        <div className="px-4 sm:px-6 py-4 border-b border-[#e6d9cc] flex items-center justify-between bg-white shrink-0">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold text-[#5c040e]">Settle & Print Invoice</h3>
@@ -152,16 +152,16 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
           {/* Total Payable Banner */}
-          <div className="p-4 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc] flex items-center justify-between">
+          <div className="p-4 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <div className="text-xs text-[#7b3a41] font-medium">Total Net Payable (Inc. GST)</div>
               <div className="text-2xl font-bold text-[#5c040e] num mt-0.5">
                 ₹{totalPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </div>
             </div>
-            <div className="text-right text-xs text-[#7b3a41] space-y-0.5">
+            <div className="sm:text-right text-xs text-[#7b3a41] space-y-0.5">
               <div>Subtotal: ₹{order.subtotal}</div>
               <div>GST (CGST+SGST): ₹{order.totalTax}</div>
               {order.serviceCharge > 0 && <div>Service Charge: ₹{order.serviceCharge}</div>}
@@ -174,7 +174,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <label className="block text-xs font-semibold text-[#7b3a41] mb-2 font-medium">
               Select Payment Mode
             </label>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {[
                 { id: 'UPI', name: 'UPI / QR', icon: QrCode },
                 { id: 'CASH', name: 'Cash', icon: Banknote },

@@ -43,9 +43,9 @@ export const KdsModule: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col bg-[#f5f0e8] text-[#5c040e] overflow-hidden select-none">
       {/* Top Bar */}
-      <div className="h-16 px-6 border-b border-[#e6d9cc] bg-white flex items-center justify-between shrink-0">
+      <div className="min-h-16 py-3 px-4 sm:px-6 border-b border-[#e6d9cc] bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
-          <ChefHat className="w-6 h-6 text-[#5c040e]" />
+          <ChefHat className="w-6 h-6 text-[#5c040e] shrink-0" />
           <div>
             <h2 className="text-base font-extrabold text-[#5c040e]">Kitchen Display System (KDS)</h2>
             <div className="text-[11px] text-[#8f5b60]">Live Production Expediting & Prep Timers</div>
@@ -53,8 +53,8 @@ export const KdsModule: React.FC = () => {
         </div>
 
         {/* Station Filters */}
-        <div className="flex items-center gap-2">
-          <div className="flex bg-[#f5f0e8] p-1 rounded-xl border border-[#e6d9cc] text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex overflow-x-auto no-scrollbar max-w-full bg-[#f5f0e8] p-1 rounded-xl border border-[#e6d9cc] text-xs">
             {[
               { id: 'ALL', name: 'All Stations' },
               { id: 'MAIN_KITCHEN', name: 'Main Kitchen' },
@@ -81,10 +81,10 @@ export const KdsModule: React.FC = () => {
         </div>
       </div>
 
-      {/* Tickets Horizontal / Grid Scroll */}
-      <div className="flex-1 overflow-x-auto p-6 flex gap-4 items-start">
+      {/* Tickets Responsive Grid / Horizontal Scroll */}
+      <div className="flex-1 overflow-y-auto md:overflow-x-auto p-3 sm:p-6 flex flex-col md:flex-row gap-4 items-stretch md:items-start">
         {kitchenOrders.length === 0 ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-[#8f5b60] text-xs p-12 space-y-3">
+          <div className="w-full h-full flex flex-col items-center justify-center text-[#8f5b60] text-xs p-8 sm:p-12 space-y-3 text-center">
             <CheckCircle2 className="w-12 h-12 text-emerald-500" />
             <div className="text-base font-bold text-[#5c040e]">Kitchen Line Clear</div>
             <div>No pending tickets currently preparing in the kitchen.</div>
@@ -104,7 +104,7 @@ export const KdsModule: React.FC = () => {
             return (
               <div
                 key={ord.id}
-                className={`w-80 rounded-[24px] border flex flex-col overflow-hidden shrink-0 shadow-sm transition-colors ${
+                className={`w-full md:w-80 rounded-[24px] border flex flex-col overflow-hidden shrink-0 shadow-sm transition-colors ${
                   isDelayed
                     ? 'bg-[#fffbfa] border-rose-300'
                     : 'bg-white border-[#e6d9cc]'

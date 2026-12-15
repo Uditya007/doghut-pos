@@ -140,11 +140,11 @@ export const InventoryModule: React.FC = () => {
 
       {/* TAB CONTENT: STOCK MASTER */}
       {activeTab === 'STOCK' && (
-        <div className="flex-1 flex flex-col p-6 overflow-hidden">
+        <div className="flex-1 flex flex-col p-3 sm:p-6 overflow-hidden">
           {/* Filter Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <div className="relative w-80">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+              <div className="relative w-full sm:w-80">
                 <Search className="w-4 h-4 text-[#8f5b60] absolute left-3.5 top-3" />
                 <input
                   type="text"
@@ -169,8 +169,8 @@ export const InventoryModule: React.FC = () => {
           </div>
 
           {/* Table */}
-          <div className="flex-1 overflow-y-auto rounded-[24px] border border-[#e6d9cc] bg-white shadow-sm">
-            <table className="w-full text-left text-xs border-collapse">
+          <div className="flex-1 overflow-auto rounded-[24px] border border-[#e6d9cc] bg-white shadow-sm">
+            <table className="w-full min-w-[720px] text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-[#efe6da] bg-[#f5f0e8] text-[#7b3a41] font-bold text-[11px]">
                   <th className="p-4">Item Name & SKU</th>
@@ -247,9 +247,9 @@ export const InventoryModule: React.FC = () => {
 
       {/* TAB CONTENT: RECIPES & FOOD COST */}
       {activeTab === 'RECIPES' && (
-        <div className="flex-1 flex overflow-hidden p-6 gap-6">
+        <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden p-3 sm:p-6 gap-4 sm:gap-6">
           {/* Left recipe selector list */}
-          <div className="w-80 bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm flex flex-col shrink-0 overflow-hidden">
+          <div className="w-full lg:w-80 bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm flex flex-col shrink-0 overflow-hidden max-h-60 lg:max-h-none">
             <div className="p-4 border-b border-[#efe6da] bg-[#fcfdfe] font-bold text-xs text-[#5c040e]">
               Menu Recipes & Yield ({recipes.length})
             </div>
