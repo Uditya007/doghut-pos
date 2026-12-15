@@ -47,6 +47,64 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+  .animate-doghut-logo {
+    animation: doghutLogoIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-doghut-fade-up {
+    animation: doghutFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+  }
+  .animate-doghut-ring {
+    animation: doghutPulseRing 2s ease-out infinite;
+  }
+  .animate-doghut-progress {
+    animation: doghutProgressFill 1.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+}
+
+@keyframes doghutLogoIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes doghutFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes doghutPulseRing {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes doghutProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

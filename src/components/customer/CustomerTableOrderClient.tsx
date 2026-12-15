@@ -17,12 +17,17 @@ import {
   Search,
   ShieldCheck,
   QrCode,
-  Check
+  Check,
+  Phone,
+  User,
+  KeyRound
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
 import { Product, OrderItem, Order, Table } from '@/types';
 import { calculateOrderFinancials } from '@/lib/financial-engine';
+
+const GUEST_STORAGE_KEY = 'doghut_guest_profile_v1';
 
 interface CustomerTableOrderClientProps {
   tableId: string;
@@ -30,14 +35,69 @@ interface CustomerTableOrderClientProps {
 
 export default function CustomerTableOrderClient({ tableId }: CustomerTableOrderClientProps) {
   const [isMounted, setIsMounted] = useState(false);
+  const [showIntro, setShowIntro] = useState(true);
+  const [isIntroFading, setIsIntroFading] = useState(false);
   const tableParam = decodeURIComponent(tableId).toUpperCase();
 
   const { tables, products, categories, outlets, currentOutletId, orders } = useRestroStore();
   const currentOutlet = outlets.find((o) => o.id === currentOutletId) || outlets[0];
 
+  // Guest Check-In & Mobile OTP State
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [isGuestVerified, setIsGuestVerified] = useState(false);
+  const [isCheckInOpen, setIsCheckInOpen] = useState(false);
+  const [otpStep, setOtpStep] = useState<'DETAILS' | 'OTP'>('DETAILS');
+  const [otpCode, setOtpCode] = useState('');
+  const [challengeToken, setChallengeToken] = useState('');
+  const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [isOtpLoading, setIsOtpLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
   useEffect(() => {
     setIsMounted(true);
+
+    try {
+      const savedGuest = localStorage.getItem(GUEST_STORAGE_KEY);
+      if (savedGuest) {
+        const parsed = JSON.parse(savedGuest);
+        if (parsed?.name && parsed?.phone && /^\d{10}$/.test(String(parsed.phone))) {
+          setCustomerName(String(parsed.name));
+          setCustomerPhone(String(parsed.phone));
+          setIsGuestVerified(true);
+          setIsCheckInOpen(false);
+        } else {
+          setIsCheckInOpen(true);
+        }
+      } else {
+        setIsCheckInOpen(true);
+      }
+    } catch {
+      setIsCheckInOpen(true);
+    }
+
+    const fadeTimer = setTimeout(() => setIsIntroFading(true), 1750);
+    const hideTimer = setTimeout(() => setShowIntro(false), 2150);
+
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(hideTimer);
+    };
   }, []);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const handleSkipIntro = () => {
+    setIsIntroFading(true);
+    setTimeout(() => setShowIntro(false), 250);
+  };
 
   // Resolve Table (handles "T-1", "T1", "1", "TBL-01")
   const normalizedParam = tableParam.replace(/-/g, '');
@@ -72,8 +132,6 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
   const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);
   const [selectedModifiers, setSelectedModifiers] = useState<Array<{ groupId: string; optionId: string; name: string; price: number }>>([]);
   const [itemNote, setItemNote] = useState('');
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [callWaiterSent, setCallWaiterSent] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -245,8 +303,116 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
     }).catch((err) => console.error('Waiter call transmission error:', err));
   };
 
+  const handleSendOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setOtpError(null);
+
+    const trimmedName = customerName.trim();
+    const cleanedPhone = customerPhone.replace(/\D/g, '').slice(-10);
+
+    if (trimmedName.length < 2) {
+      setOtpError('Please enter your full name.');
+      return;
+    }
+    if (!/^\d{10}$/.test(cleanedPhone)) {
+      setOtpError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    setCustomerPhone(cleanedPhone);
+    setIsOtpLoading(true);
+    try {
+      const res = await fetch('/api/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'SEND', phone: cleanedPhone }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setOtpError(data.error || 'Could not send OTP. Please try again.');
+        return;
+      }
+      setChallengeToken(data.challengeToken || '');
+      setDemoOtpHint(data.demoOtp ? String(data.demoOtp) : null);
+      setOtpCode('');
+      setOtpStep('OTP');
+      setResendCooldown(30);
+    } catch {
+      setOtpError('Network error while sending OTP.');
+    } finally {
+      setIsOtpLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setOtpError(null);
+
+    const trimmedOtp = otpCode.trim();
+    if (!/^\d{4}$/.test(trimmedOtp)) {
+      setOtpError('Enter the 4-digit OTP.');
+      return;
+    }
+
+    setIsOtpLoading(true);
+    try {
+      const res = await fetch('/api/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'VERIFY',
+          phone: customerPhone,
+          otp: trimmedOtp,
+          challengeToken,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setOtpError(data.error || 'Invalid OTP. Please try again.');
+        return;
+      }
+
+      const trimmedName = customerName.trim();
+      setCustomerName(trimmedName);
+      setIsGuestVerified(true);
+      setIsCheckInOpen(false);
+      setDemoOtpHint(null);
+      try {
+        localStorage.setItem(
+          GUEST_STORAGE_KEY,
+          JSON.stringify({ name: trimmedName, phone: customerPhone, verifiedAt: new Date().toISOString() })
+        );
+      } catch {}
+    } catch {
+      setOtpError('Network error while verifying OTP.');
+    } finally {
+      setIsOtpLoading(false);
+    }
+  };
+
+  const handleSwitchGuest = () => {
+    setOtpStep('DETAILS');
+    setOtpCode('');
+    setOtpError(null);
+    setDemoOtpHint(null);
+    setIsGuestVerified(false);
+    setIsCartOpen(false);
+    setIsCheckInOpen(true);
+    try {
+      localStorage.removeItem(GUEST_STORAGE_KEY);
+    } catch {}
+  };
+
   const handlePlaceOrder = () => {
     if (cart.length === 0) return;
+
+    if (!isGuestVerified || !customerName.trim() || !/^\d{10}$/.test(customerPhone)) {
+      setIsCartOpen(false);
+      setOtpStep('DETAILS');
+      setOtpError('Please verify your name and mobile OTP before placing the order.');
+      setIsCheckInOpen(true);
+      return;
+    }
 
     const financials = calculateOrderFinancials({
       items: cart,
@@ -680,22 +846,31 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
                 </div>
               ))}
 
-              {/* Guest Details (Optional) */}
-              <div className="space-y-2 pt-1">
-                <input
-                  type="text"
-                  placeholder="Your Name (Optional)"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#5c040e]/20 text-sm sm:text-xs text-[#5c040e] placeholder-[#5c040e]/45 outline-none focus:border-[#5c040e]"
-                />
-                <input
-                  type="tel"
-                  placeholder="Mobile for Bill / SMS (Optional)"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#5c040e]/20 text-sm sm:text-xs text-[#5c040e] placeholder-[#5c040e]/45 outline-none focus:border-[#5c040e]"
-                />
+              {/* Verified Guest Details */}
+              <div className="p-3.5 rounded-2xl bg-white border border-[#5c040e]/15 flex items-center justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-[#5c040e] truncate">
+                      {customerName || `Table ${displayTableNumber} Guest`}
+                    </span>
+                    {isGuestVerified && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold leading-none whitespace-nowrap shrink-0">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>Verified</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-[#5c040e]/65 mt-0.5 tabular-nums">
+                    {customerPhone ? `+91 ${customerPhone}` : 'Mobile verification required'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSwitchGuest}
+                  className="px-2.5 py-1.5 rounded-full bg-[#f5f0e8] hover:bg-[#ebe1d1] text-[#5c040e] text-[11px] font-bold leading-none whitespace-nowrap shrink-0 touch-manipulation cursor-pointer"
+                >
+                  {isGuestVerified ? 'Change' : 'Verify'}
+                </button>
               </div>
 
               {/* Totals Breakdown */}
@@ -815,6 +990,217 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
               >
                 Add to Order — ₹{customizeTotalPrice.toFixed(0)}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Guest Check-In Modal: Name + Mobile OTP */}
+      {isCheckInOpen && !showIntro && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in">
+          <div className="bg-[#fdfbf7] border border-[#5c040e]/20 rounded-t-[28px] sm:rounded-[28px] w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="p-4 sm:p-5 bg-[#5c040e] text-[#f5f0e8] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src="/doghut-logo-transparent.png"
+                  alt="दोghut"
+                  className="h-8 w-auto object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                  <h2 className="text-sm font-extrabold leading-tight">Welcome to दोghut</h2>
+                  <div className="text-[11px] text-amber-300 font-semibold mt-0.5">
+                    Table {displayTableNumber} • Quick Mobile Check-In
+                  </div>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-[#f5f0e8]/15 text-[#f5f0e8] text-[10px] font-bold whitespace-nowrap shrink-0">
+                {otpStep === 'DETAILS' ? 'Step 1 of 2' : 'Step 2 of 2'}
+              </span>
+            </div>
+
+            {otpStep === 'DETAILS' ? (
+              <form onSubmit={handleSendOtp} className="p-4 sm:p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+                <p className="text-xs text-[#5c040e]/75 leading-relaxed">
+                  Enter your name and mobile number to verify your table order and receive bill updates.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-[#5c040e]/80 block">Your Name</label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-[#5c040e]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      required
+                      autoComplete="name"
+                      placeholder="Enter your full name"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="w-full pl-10 pr-3.5 py-2.5 min-h-[44px] rounded-xl bg-white border border-[#5c040e]/20 text-sm text-[#5c040e] placeholder-[#5c040e]/40 outline-none focus:border-[#5c040e]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-[#5c040e]/80 block">Mobile Number</label>
+                  <div className="flex items-center rounded-xl bg-white border border-[#5c040e]/20 focus-within:border-[#5c040e] overflow-hidden min-h-[44px]">
+                    <span className="px-3 py-2.5 bg-[#f5f0e8] text-[#5c040e] text-xs font-extrabold border-r border-[#5c040e]/15 shrink-0 flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>+91</span>
+                    </span>
+                    <input
+                      type="tel"
+                      required
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      maxLength={10}
+                      placeholder="10-digit mobile number"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      className="flex-1 min-w-0 px-3 py-2.5 text-sm text-[#5c040e] placeholder-[#5c040e]/40 outline-none bg-transparent tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                {otpError && (
+                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                    {otpError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isOtpLoading}
+                  className="w-full py-3.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] disabled:opacity-60 text-[#f5f0e8] font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
+                >
+                  <span>{isOtpLoading ? 'Sending OTP...' : 'Send Mobile OTP'}</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyOtp} className="p-4 sm:p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#5c040e]/80">
+                    OTP sent to <strong className="text-[#5c040e] tabular-nums">+91 {customerPhone}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpStep('DETAILS');
+                      setOtpError(null);
+                    }}
+                    className="text-[#5c040e] font-bold underline underline-offset-2 shrink-0 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                </div>
+
+                {demoOtpHint && (
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-900">
+                    <span>
+                      Your OTP is <strong className="font-extrabold tracking-widest tabular-nums">{demoOtpHint}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setOtpCode(demoOtpHint)}
+                      className="px-2.5 py-1 rounded-full bg-[#5c040e] text-[#f5f0e8] text-[10px] font-bold shrink-0 cursor-pointer"
+                    >
+                      Auto-fill
+                    </button>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-[#5c040e]/80 block">Enter 4-Digit OTP</label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-[#5c040e]/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={4}
+                      placeholder="••••"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      className="w-full pl-10 pr-3.5 py-2.5 min-h-[46px] rounded-xl bg-white border border-[#5c040e]/20 text-base font-extrabold tracking-[0.45em] text-center text-[#5c040e] placeholder-[#5c040e]/30 outline-none focus:border-[#5c040e] tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                {otpError && (
+                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                    {otpError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isOtpLoading}
+                  className="w-full py-3.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] disabled:opacity-60 text-[#f5f0e8] font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{isOtpLoading ? 'Verifying...' : 'Verify & Open Menu'}</span>
+                </button>
+
+                <div className="text-center text-[11px] text-[#5c040e]/65">
+                  {resendCooldown > 0 ? (
+                    <span className="tabular-nums">Resend OTP in {resendCooldown}s</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleSendOtp()}
+                      disabled={isOtpLoading}
+                      className="font-bold text-[#5c040e] underline underline-offset-2 cursor-pointer"
+                    >
+                      Resend OTP
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Branded दोghut Starting Splash Animation */}
+      {showIntro && (
+        <div
+          onClick={handleSkipIntro}
+          className={`fixed inset-0 z-[70] bg-[#5c040e] text-[#f5f0e8] flex flex-col items-center justify-between p-6 text-center transition-opacity duration-350 cursor-pointer select-none ${
+            isIntroFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+        >
+          <div className="w-full max-w-md flex items-center justify-between text-[11px] text-[#f5f0e8]/70">
+            <span className="px-2.5 py-1 rounded-full bg-[#f5f0e8]/10 border border-[#f5f0e8]/20 font-bold tracking-wide">
+              TABLE {displayTableNumber}
+            </span>
+            <span className="font-semibold">Tap to skip</span>
+          </div>
+
+          <div className="relative flex flex-col items-center justify-center my-auto">
+            <div className="w-36 h-36 rounded-full border border-[#f5f0e8]/25 absolute animate-doghut-ring pointer-events-none" />
+            <div className="w-28 h-28 rounded-full bg-[#f5f0e8]/10 blur-xl absolute pointer-events-none" />
+            <img
+              src="/doghut-logo-transparent.png"
+              alt="दोghut"
+              className="h-16 sm:h-20 w-auto object-contain relative z-10 animate-doghut-logo drop-shadow-lg"
+            />
+            <div className="mt-4 space-y-1.5 relative z-10 animate-doghut-fade-up">
+              <p className="text-sm sm:text-base font-bold tracking-wide text-amber-200">
+                &ldquo;Ek Ghut. Mood Set.&rdquo;
+              </p>
+              <p className="text-[11px] uppercase tracking-[0.2em] text-[#f5f0e8]/75 font-semibold">
+                Premium Chai &amp; Artisanal Rabdi Buns
+              </p>
+            </div>
+          </div>
+
+          <div className="w-full max-w-xs space-y-2 pb-[env(safe-area-inset-bottom)]">
+            <div className="h-1 w-full rounded-full bg-[#f5f0e8]/15 overflow-hidden">
+              <div className="h-full w-full bg-[#f5f0e8] origin-left animate-doghut-progress" />
+            </div>
+            <div className="text-[10px] text-[#f5f0e8]/65 tracking-wider uppercase font-semibold">
+              Preparing Table {displayTableNumber} Menu...
             </div>
           </div>
         </div>
