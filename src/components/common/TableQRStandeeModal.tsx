@@ -52,7 +52,7 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
         width: 320,
         margin: 2,
         color: {
-          dark: '#191f2d',
+          dark: '#5c040e',
           light: '#ffffff',
         },
       })
@@ -92,21 +92,21 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
               height: 100vh;
               margin: 0;
               background: #fff;
-              color: #191f2d;
+              color: #5c040e;
             }
             .standee {
               width: 380px;
-              border: 3px solid #191f2d;
+              border: 3px solid #5c040e;
               border-radius: 28px;
               padding: 32px 24px;
               text-align: center;
               box-shadow: 0 10px 30px rgba(0,0,0,0.08);
             }
-            .logo { font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #191f2d; }
-            .subtitle { font-size: 12px; color: #64748b; margin-top: 4px; }
+            .logo { font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #5c040e; }
+            .subtitle { font-size: 12px; color: #7b3a41; margin-top: 4px; }
             .badge {
               display: inline-block;
-              background: #ea580c;
+              background: #5c040e;
               color: #fff;
               font-size: 22px;
               font-weight: 900;
@@ -123,8 +123,8 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
               display: inline-block;
             }
             .qr-wrap img { width: 220px; height: 220px; display: block; }
-            .instruction { font-size: 14px; font-weight: 700; color: #191f2d; margin-top: 18px; }
-            .note { font-size: 11px; color: #64748b; margin-top: 6px; }
+            .instruction { font-size: 14px; font-weight: 700; color: #5c040e; margin-top: 18px; }
+            .note { font-size: 11px; color: #7b3a41; margin-top: 6px; }
           </style>
         </head>
         <body onload="window.print(); window.close();">
@@ -146,45 +146,45 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 select-none">
-      <div className="bg-white border border-[#eef1f6] rounded-[28px] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-white border border-[#e6d9cc] rounded-[28px] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#eef1f6] flex items-center justify-between bg-white">
+        <div className="px-6 py-4 border-b border-[#e6d9cc] flex items-center justify-between bg-white">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-[#fff4ed] text-[#ea580c]">
+            <div className="p-2.5 rounded-2xl bg-[#f6e8ea] text-[#5c040e]">
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-[#191f2d]">Customer Table QR Generator</h3>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#fff4ed] text-[#ea580c] font-bold border border-orange-200">
+                <h3 className="text-base font-bold text-[#5c040e]">Customer Table QR Generator</h3>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#f6e8ea] text-[#5c040e] font-bold border border-[#dcb7bc]">
                   Live Scanner
                 </span>
               </div>
-              <p className="text-xs text-[#64748b]">Table {selectedTable.number} digital self-ordering standee</p>
+              <p className="text-xs text-[#7b3a41]">Table {selectedTable.number} digital self-ordering standee</p>
             </div>
           </div>
           <button 
             onClick={onClose} 
-            className="p-1 rounded-full text-[#64748b] hover:text-[#191f2d] hover:bg-[#f1f5f9] transition-colors"
+            className="p-1 rounded-full text-[#7b3a41] hover:text-[#5c040e] hover:bg-[#efe6da] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-6 bg-[#f8fafc] space-y-5 overflow-y-auto max-h-[75vh]">
+        <div className="p-6 bg-[#f5f0e8] space-y-5 overflow-y-auto max-h-[75vh]">
           {/* Table Switcher pills */}
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#64748b]">Select Table:</span>
-            <div className="flex gap-1.5 overflow-x-auto max-w-[340px] pb-1 scrollbar-none">
+            <span className="text-xs font-semibold text-[#7b3a41]">Select Table:</span>
+            <div className="flex gap-1.5 overflow-x-auto max-w-[340px] pb-1 no-scrollbar">
               {tables.map((t) => (
                 <button
                   key={t.id}
                   onClick={() => setSelectedTable(t)}
                   className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
                     selectedTable.id === t.id
-                      ? 'bg-[#ea580c] text-white shadow-xs scale-105'
-                      : 'bg-white text-[#64748b] border border-[#e2e8f0] hover:text-[#191f2d]'
+                      ? 'bg-[#5c040e] text-white shadow-xs scale-105'
+                      : 'bg-white text-[#7b3a41] border border-[#e6d9cc] hover:text-[#5c040e]'
                   }`}
                 >
                   {t.number}
@@ -194,16 +194,16 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
           </div>
 
           {/* Standee Preview Card */}
-          <div className="bg-white rounded-[24px] border border-[#e2e8f0] p-6 shadow-sm flex flex-col items-center text-center space-y-4">
+          <div className="bg-white rounded-[24px] border border-[#e6d9cc] p-6 shadow-sm flex flex-col items-center text-center space-y-4">
             <div>
-              <div className="text-xs font-bold text-[#ea580c] uppercase tracking-wider">
+              <div className="text-xs font-bold text-[#5c040e] uppercase tracking-wider">
                 {currentOutlet.name}
               </div>
-              <div className="text-[11px] text-[#64748b] mt-0.5">Contactless Dine-in Ordering</div>
+              <div className="text-[11px] text-[#7b3a41] mt-0.5">Contactless Dine-in Ordering</div>
             </div>
 
             {/* Table Badge */}
-            <div className="px-5 py-1.5 rounded-full bg-[#191f2d] text-white font-extrabold text-sm tracking-widest shadow-xs">
+            <div className="px-5 py-1.5 rounded-full bg-[#5c040e] text-white font-extrabold text-sm tracking-widest shadow-xs">
               TABLE {selectedTable.number}
             </div>
 
@@ -216,29 +216,29 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
                   className="w-52 h-52 object-contain rounded-lg"
                 />
               ) : (
-                <div className="w-52 h-52 flex items-center justify-center text-xs text-[#94a3b8]">
+                <div className="w-52 h-52 flex items-center justify-center text-xs text-[#8f5b60]">
                   Generating QR...
                 </div>
               )}
             </div>
 
             <div className="space-y-1">
-              <div className="text-xs font-bold text-[#191f2d]">
+              <div className="text-xs font-bold text-[#5c040e]">
                 Scan with your phone camera to order
               </div>
-              <div className="text-[11px] text-[#64748b]">
+              <div className="text-[11px] text-[#7b3a41]">
                 Orders placed here directly ring on POS and send tickets to KDS
               </div>
             </div>
 
             {/* Target URL Box */}
-            <div className="w-full flex items-center justify-between p-2.5 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] text-xs">
-              <span className="font-mono text-[#ea580c] truncate max-w-[280px]">
+            <div className="w-full flex items-center justify-between p-2.5 rounded-xl bg-[#f5f0e8] border border-[#e6d9cc] text-xs">
+              <span className="font-mono text-[#5c040e] truncate max-w-[280px]">
                 {targetUrl}
               </span>
               <button
                 onClick={handleCopyLink}
-                className="p-1 rounded-lg hover:bg-white text-[#64748b] hover:text-[#191f2d] transition-colors"
+                className="p-1 rounded-lg hover:bg-white text-[#7b3a41] hover:text-[#5c040e] transition-colors"
                 title="Copy URL"
               >
                 {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
@@ -248,12 +248,12 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-[#eef1f6] bg-white flex items-center justify-between">
+        <div className="p-4 border-t border-[#e6d9cc] bg-white flex items-center justify-between">
           <button
             onClick={handlePrint}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white border border-[#cbd5e1] hover:bg-[#f1f5f9] text-[#191f2d] font-bold text-xs shadow-xs transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white border border-[#cbd5e1] hover:bg-[#efe6da] text-[#5c040e] font-bold text-xs shadow-xs transition-colors cursor-pointer"
           >
-            <Printer className="w-4 h-4 text-[#64748b]" />
+            <Printer className="w-4 h-4 text-[#7b3a41]" />
             <span>Print Standee</span>
           </button>
 
@@ -261,7 +261,7 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
             href={`/order/${selectedTable.number}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#ea580c] hover:bg-[#d94e08] text-white font-bold text-xs shadow-sm transition-transform active:scale-95 cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#5c040e] hover:bg-[#d94e08] text-white font-bold text-xs shadow-sm transition-transform active:scale-95 cursor-pointer"
           >
             <ExternalLink className="w-4 h-4" />
             <span>Open Customer Site (Table {selectedTable.number})</span>

@@ -41,20 +41,20 @@ export const KdsModule: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#f4f5f9] text-[#191f2d] overflow-hidden select-none">
+    <div className="flex-1 flex flex-col bg-[#f5f0e8] text-[#5c040e] overflow-hidden select-none">
       {/* Top Bar */}
-      <div className="h-16 px-6 border-b border-[#eef1f6] bg-white flex items-center justify-between shrink-0">
+      <div className="h-16 px-6 border-b border-[#e6d9cc] bg-white flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <ChefHat className="w-6 h-6 text-[#ea580c]" />
+          <ChefHat className="w-6 h-6 text-[#5c040e]" />
           <div>
-            <h2 className="text-base font-extrabold text-[#191f2d]">Kitchen Display System (KDS)</h2>
-            <div className="text-[11px] text-[#8e9bb0]">Live Production Expediting & Prep Timers</div>
+            <h2 className="text-base font-extrabold text-[#5c040e]">Kitchen Display System (KDS)</h2>
+            <div className="text-[11px] text-[#8f5b60]">Live Production Expediting & Prep Timers</div>
           </div>
         </div>
 
         {/* Station Filters */}
         <div className="flex items-center gap-2">
-          <div className="flex bg-[#f4f5f9] p-1 rounded-xl border border-[#eef1f6] text-xs">
+          <div className="flex bg-[#f5f0e8] p-1 rounded-xl border border-[#e6d9cc] text-xs">
             {[
               { id: 'ALL', name: 'All Stations' },
               { id: 'MAIN_KITCHEN', name: 'Main Kitchen' },
@@ -66,8 +66,8 @@ export const KdsModule: React.FC = () => {
                 onClick={() => setStationFilter(st.id)}
                 className={`px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
                   stationFilter === st.id 
-                    ? 'bg-[#fff4ed] text-[#ea580c] border border-[#fed7aa] shadow-sm' 
-                    : 'text-[#64748b] hover:text-[#191f2d]'
+                    ? 'bg-[#f6e8ea] text-[#5c040e] border border-[#dcb7bc] shadow-sm' 
+                    : 'text-[#7b3a41] hover:text-[#5c040e]'
                 }`}
               >
                 {st.name}
@@ -75,7 +75,7 @@ export const KdsModule: React.FC = () => {
             ))}
           </div>
 
-          <div className="text-xs px-3.5 py-1.5 rounded-xl bg-[#fff4ed] border border-[#fed7aa] text-[#ea580c] font-bold">
+          <div className="text-xs px-3.5 py-1.5 rounded-xl bg-[#f6e8ea] border border-[#dcb7bc] text-[#5c040e] font-bold">
             {kitchenOrders.length} Active Tickets
           </div>
         </div>
@@ -84,9 +84,9 @@ export const KdsModule: React.FC = () => {
       {/* Tickets Horizontal / Grid Scroll */}
       <div className="flex-1 overflow-x-auto p-6 flex gap-4 items-start">
         {kitchenOrders.length === 0 ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-[#8e9bb0] text-xs p-12 space-y-3">
+          <div className="w-full h-full flex flex-col items-center justify-center text-[#8f5b60] text-xs p-12 space-y-3">
             <CheckCircle2 className="w-12 h-12 text-emerald-500" />
-            <div className="text-base font-bold text-[#191f2d]">Kitchen Line Clear</div>
+            <div className="text-base font-bold text-[#5c040e]">Kitchen Line Clear</div>
             <div>No pending tickets currently preparing in the kitchen.</div>
           </div>
         ) : (
@@ -107,29 +107,29 @@ export const KdsModule: React.FC = () => {
                 className={`w-80 rounded-[24px] border flex flex-col overflow-hidden shrink-0 shadow-sm transition-colors ${
                   isDelayed
                     ? 'bg-[#fffbfa] border-rose-300'
-                    : 'bg-white border-[#eef1f6]'
+                    : 'bg-white border-[#e6d9cc]'
                 }`}
               >
                 {/* Ticket Header */}
                 <div className={`p-4 border-b flex items-center justify-between ${
-                  isDelayed ? 'bg-rose-50/60 border-rose-200' : 'bg-[#fcfdfe] border-[#f1f4f8]'
+                  isDelayed ? 'bg-rose-50/60 border-rose-200' : 'bg-[#fcfdfe] border-[#efe6da]'
                 }`}>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-black text-lg text-[#191f2d]">
+                      <span className="font-black text-lg text-[#5c040e]">
                         {ord.tableNumber ? `TABLE ${ord.tableNumber}` : ord.orderType}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#fff4ed] text-[#ea580c] font-mono font-bold border border-[#fed7aa]">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#f6e8ea] text-[#5c040e] font-mono font-bold border border-[#dcb7bc]">
                         #{ord.orderNumber.slice(-4)}
                       </span>
                     </div>
-                    <div className="text-[11px] text-[#8e9bb0] mt-0.5">
+                    <div className="text-[11px] text-[#8f5b60] mt-0.5">
                       Waiter: {ord.waiterName || 'Staff'}
                     </div>
                   </div>
 
                   <div className={`flex items-center gap-1 text-xs font-black px-2.5 py-1 rounded-xl ${
-                    isDelayed ? 'bg-rose-600 text-white animate-pulse' : 'bg-[#f4f5f9] text-[#ea580c]'
+                    isDelayed ? 'bg-rose-600 text-white animate-pulse' : 'bg-[#f5f0e8] text-[#5c040e]'
                   }`}>
                     <Clock className="w-3.5 h-3.5" />
                     <span>{elapsedMins}m</span>
@@ -146,31 +146,31 @@ export const KdsModule: React.FC = () => {
                         onClick={() => handleMarkItemReady(ord.id, item.id)}
                         className={`p-3.5 rounded-xl border cursor-pointer transition-colors ${
                           isReady
-                            ? 'bg-emerald-50/60 border-emerald-200 opacity-60 line-through text-[#64748b]'
-                            : 'bg-[#f8fafc] border-[#f1f4f8] hover:border-[#fed7aa]'
+                            ? 'bg-emerald-50/60 border-emerald-200 opacity-60 line-through text-[#7b3a41]'
+                            : 'bg-[#f5f0e8] border-[#efe6da] hover:border-[#dcb7bc]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <span className="font-bold text-sm text-[#191f2d]">
+                          <span className="font-bold text-sm text-[#5c040e]">
                             {item.quantity}x {item.productName}
                           </span>
                           {isReady ? (
                             <Check className="w-4 h-4 text-emerald-600 shrink-0" />
                           ) : (
-                            <span className="text-[10px] text-[#475569] px-2 py-0.5 rounded-full bg-white border border-[#e2e8f0]">
+                            <span className="text-[10px] text-[#7b3a41] px-2 py-0.5 rounded-full bg-white border border-[#e6d9cc]">
                               {item.kitchenStation}
                             </span>
                           )}
                         </div>
 
                         {item.variantName && (
-                          <div className="text-[11px] text-[#ea580c] font-medium mt-0.5">
+                          <div className="text-[11px] text-[#5c040e] font-medium mt-0.5">
                             [{item.variantName}]
                           </div>
                         )}
 
                         {(item.selectedModifiers || []).length > 0 && (
-                          <div className="text-[11px] text-[#8e9bb0] mt-0.5">
+                          <div className="text-[11px] text-[#8f5b60] mt-0.5">
                             * {item.selectedModifiers.map((m) => m.name).join(', ')}
                           </div>
                         )}
@@ -186,10 +186,10 @@ export const KdsModule: React.FC = () => {
                 </div>
 
                 {/* Action Footer */}
-                <div className="p-4 border-t border-[#f1f4f8] bg-white">
+                <div className="p-4 border-t border-[#efe6da] bg-white">
                   <button
                     onClick={() => handleCompleteOrder(ord)}
-                    className="w-full py-3 rounded-xl bg-[#ea580c] hover:bg-[#c2410c] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Mark Entire Order Ready</span>

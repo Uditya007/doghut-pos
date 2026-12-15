@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'RestroFlow POS | Modern Restaurant Management',
-  description: 'Next-Generation Restaurant Operating System, Omnichannel POS, Inventory, KDS & CRM',
+  title: 'दोghut POS | Restaurant Operating System',
+  description: 'दोghut Restaurant Operating System — Omnichannel POS, QR Table Ordering, Inventory, KDS & CRM',
   manifest: '/manifest.json',
 };
 
@@ -20,7 +20,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Wix+Madefor+Display:wght@500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body className="min-h-full m-0 p-0 flex flex-col bg-[#f4f5f9] text-[#191f2d]">{children}</body>
+      <body className="min-h-full m-0 p-0 flex flex-col bg-[#f5f0e8] text-[#5c040e]">{children}</body>
     </html>
   );
 }

@@ -99,29 +99,29 @@ export const ReportingModule: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#f4f5f9] text-[#191f2d] overflow-hidden select-none">
+    <div className="flex-1 flex flex-col bg-[#f5f0e8] text-[#5c040e] overflow-hidden select-none">
       {/* Top Bar */}
-      <div className="p-6 border-b border-[#eef1f6] bg-white">
+      <div className="p-6 border-b border-[#e6d9cc] bg-white">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <BarChart3 className="w-6 h-6 text-[#ea580c]" />
-              <h2 className="text-xl font-extrabold text-[#191f2d]">Business Intelligence & Financial Reports</h2>
+              <BarChart3 className="w-6 h-6 text-[#5c040e]" />
+              <h2 className="text-xl font-extrabold text-[#5c040e]">Business Intelligence & Financial Reports</h2>
             </div>
-            <p className="text-xs text-[#8e9bb0] mt-1">
+            <p className="text-xs text-[#8f5b60] mt-1">
               Deterministic transaction aggregates, gross margin yields and audit reconciliation
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             {/* Date filter */}
-            <div className="flex bg-[#f4f5f9] p-1 rounded-xl border border-[#eef1f6] text-xs">
+            <div className="flex bg-[#f5f0e8] p-1 rounded-xl border border-[#e6d9cc] text-xs">
               {(['TODAY', 'WEEK', 'MONTH', 'ALL'] as const).map((r) => (
                 <button
                   key={r}
                   onClick={() => setDateRange(r)}
                   className={`px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
-                    dateRange === r ? 'bg-[#fff4ed] text-[#ea580c] border border-[#fed7aa] shadow-sm' : 'text-[#64748b] hover:text-[#191f2d]'
+                    dateRange === r ? 'bg-[#f6e8ea] text-[#5c040e] border border-[#dcb7bc] shadow-sm' : 'text-[#7b3a41] hover:text-[#5c040e]'
                   }`}
                 >
                   {r}
@@ -132,9 +132,9 @@ export const ReportingModule: React.FC = () => {
             {/* CSV Export */}
             <button
               onClick={handleExportCSV}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-[#f8fafc] text-[#191f2d] text-xs font-bold border border-[#e8ecf2] shadow-sm transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-[#f5f0e8] text-[#5c040e] text-xs font-bold border border-[#e6d9cc] shadow-sm transition-colors cursor-pointer"
             >
-              <Download className="w-4 h-4 text-[#ea580c]" />
+              <Download className="w-4 h-4 text-[#5c040e]" />
               <span>Export CSV</span>
             </button>
           </div>
@@ -142,9 +142,9 @@ export const ReportingModule: React.FC = () => {
 
         {/* 4 Primary Top Metrics */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
-          <div className="p-5 rounded-2xl bg-[#f8fafc] border border-[#eef1f6]">
-            <div className="text-xs text-[#8e9bb0] font-medium">Total Net Revenue</div>
-            <div className="text-2xl font-black text-[#191f2d] mt-1">
+          <div className="p-5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
+            <div className="text-xs text-[#8f5b60] font-medium">Total Net Revenue</div>
+            <div className="text-2xl font-black text-[#5c040e] mt-1">
               ₹{totalNetRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <div className="text-[11px] text-emerald-600 flex items-center gap-1 mt-1 font-bold">
@@ -153,28 +153,28 @@ export const ReportingModule: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-[#f8fafc] border border-[#eef1f6]">
-            <div className="text-xs text-[#8e9bb0] font-medium">Average Order Value (AOV)</div>
-            <div className="text-2xl font-black text-[#ea580c] mt-1">
+          <div className="p-5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
+            <div className="text-xs text-[#8f5b60] font-medium">Average Order Value (AOV)</div>
+            <div className="text-2xl font-black text-[#5c040e] mt-1">
               ₹{averageOrderValue.toFixed(2)}
             </div>
-            <div className="text-[11px] text-[#8e9bb0] mt-1">Per transaction ticket</div>
+            <div className="text-[11px] text-[#8f5b60] mt-1">Per transaction ticket</div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-[#f8fafc] border border-[#eef1f6]">
-            <div className="text-xs text-[#8e9bb0] font-medium">Total GST Output Liability</div>
+          <div className="p-5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
+            <div className="text-xs text-[#8f5b60] font-medium">Total GST Output Liability</div>
             <div className="text-2xl font-black text-indigo-600 mt-1">
               ₹{totalTaxCollected.toFixed(2)}
             </div>
-            <div className="text-[11px] text-[#8e9bb0] mt-1">CGST + SGST (Ready for GSTR-1)</div>
+            <div className="text-[11px] text-[#8f5b60] mt-1">CGST + SGST (Ready for GSTR-1)</div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-[#f8fafc] border border-[#eef1f6]">
-            <div className="text-xs text-[#8e9bb0] font-medium">Total Discounts Absorbed</div>
+          <div className="p-5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
+            <div className="text-xs text-[#8f5b60] font-medium">Total Discounts Absorbed</div>
             <div className="text-2xl font-black text-rose-600 mt-1">
               ₹{totalDiscountsGiven.toFixed(2)}
             </div>
-            <div className="text-[11px] text-[#8e9bb0] mt-1">Bill & coupon concessions</div>
+            <div className="text-[11px] text-[#8f5b60] mt-1">Bill & coupon concessions</div>
           </div>
         </div>
       </div>
@@ -183,20 +183,20 @@ export const ReportingModule: React.FC = () => {
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Payment Method Breakdown Bar */}
-          <div className="bg-white border border-[#eef1f6] rounded-[24px] p-6 shadow-sm space-y-4">
-            <h3 className="font-extrabold text-sm text-[#191f2d]">Payment Method Collection Breakdown</h3>
+          <div className="bg-white border border-[#e6d9cc] rounded-[24px] p-6 shadow-sm space-y-4">
+            <h3 className="font-extrabold text-sm text-[#5c040e]">Payment Method Collection Breakdown</h3>
             <div className="space-y-3.5">
               {Object.entries(paymentMethodBreakdown).map(([method, amount]) => {
                 const percent = totalNetRevenue > 0 ? (amount / totalNetRevenue) * 100 : 0;
                 return (
                   <div key={method} className="space-y-1.5">
                     <div className="flex justify-between text-xs font-semibold">
-                      <span className="text-[#475569]">{method}</span>
-                      <span className="text-[#ea580c] font-bold">₹{amount.toFixed(0)} ({percent.toFixed(1)}%)</span>
+                      <span className="text-[#7b3a41]">{method}</span>
+                      <span className="text-[#5c040e] font-bold">₹{amount.toFixed(0)} ({percent.toFixed(1)}%)</span>
                     </div>
-                    <div className="w-full bg-[#f4f5f9] h-2.5 rounded-full overflow-hidden border border-[#eef1f6]">
+                    <div className="w-full bg-[#f5f0e8] h-2.5 rounded-full overflow-hidden border border-[#e6d9cc]">
                       <div
-                        className="bg-[#ea580c] h-full rounded-full transition-colors duration-300"
+                        className="bg-[#5c040e] h-full rounded-full transition-colors duration-300"
                         style={{ width: `${percent}%` }}
                       />
                     </div>
@@ -207,21 +207,21 @@ export const ReportingModule: React.FC = () => {
           </div>
 
           {/* Top Selling Products List */}
-          <div className="bg-white border border-[#eef1f6] rounded-[24px] p-6 shadow-sm space-y-4">
-            <h3 className="font-extrabold text-sm text-[#191f2d]">Top 5 Revenue Generating Menu Items</h3>
+          <div className="bg-white border border-[#e6d9cc] rounded-[24px] p-6 shadow-sm space-y-4">
+            <h3 className="font-extrabold text-sm text-[#5c040e]">Top 5 Revenue Generating Menu Items</h3>
             <div className="space-y-3">
               {topProducts.map((p, idx) => (
-                <div key={p.name} className="flex items-center justify-between text-xs p-3 rounded-xl bg-[#f8fafc] border border-[#f1f4f8]">
+                <div key={p.name} className="flex items-center justify-between text-xs p-3 rounded-xl bg-[#f5f0e8] border border-[#efe6da]">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-[#fff4ed] text-[#ea580c] font-bold flex items-center justify-center text-[11px] border border-[#fed7aa]">
+                    <span className="w-6 h-6 rounded-full bg-[#f6e8ea] text-[#5c040e] font-bold flex items-center justify-center text-[11px] border border-[#dcb7bc]">
                       {idx + 1}
                     </span>
                     <div>
-                      <div className="font-bold text-[#191f2d] line-clamp-1">{p.name}</div>
-                      <div className="text-[11px] text-[#8e9bb0]">{p.qty} portions sold</div>
+                      <div className="font-bold text-[#5c040e] line-clamp-1">{p.name}</div>
+                      <div className="text-[11px] text-[#8f5b60]">{p.qty} portions sold</div>
                     </div>
                   </div>
-                  <div className="text-right font-black text-[#ea580c]">
+                  <div className="text-right font-black text-[#5c040e]">
                     ₹{p.revenue.toFixed(0)}
                   </div>
                 </div>
@@ -230,16 +230,16 @@ export const ReportingModule: React.FC = () => {
           </div>
 
           {/* Channel / Order Type Share */}
-          <div className="bg-white border border-[#eef1f6] rounded-[24px] p-6 shadow-sm space-y-4">
-            <h3 className="font-extrabold text-sm text-[#191f2d]">Order Channel Share</h3>
+          <div className="bg-white border border-[#e6d9cc] rounded-[24px] p-6 shadow-sm space-y-4">
+            <h3 className="font-extrabold text-sm text-[#5c040e]">Order Channel Share</h3>
             <div className="space-y-2.5">
               {Object.entries(orderTypeBreakdown).map(([type, count]) => {
                 const total = settledOrders.length || 1;
                 const ratio = ((count / total) * 100).toFixed(0);
                 return (
-                  <div key={type} className="p-3.5 rounded-xl bg-[#f8fafc] border border-[#f1f4f8] flex items-center justify-between text-xs">
-                    <div className="font-semibold text-[#334155]">{type.replace('_', ' ')}</div>
-                    <div className="font-bold text-[#ea580c]">{count} orders ({ratio}%)</div>
+                  <div key={type} className="p-3.5 rounded-xl bg-[#f5f0e8] border border-[#efe6da] flex items-center justify-between text-xs">
+                    <div className="font-semibold text-[#5c040e]">{type.replace('_', ' ')}</div>
+                    <div className="font-bold text-[#5c040e]">{count} orders ({ratio}%)</div>
                   </div>
                 );
               })}
@@ -248,16 +248,16 @@ export const ReportingModule: React.FC = () => {
         </div>
 
         {/* Detailed Transactions Audit Table */}
-        <div className="bg-white border border-[#eef1f6] rounded-[24px] shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-[#f1f4f8] bg-[#fcfdfe] flex items-center justify-between">
-            <h3 className="font-extrabold text-sm text-[#191f2d]">Live Transactions Ledger</h3>
-            <span className="text-xs text-[#8e9bb0]">{settledOrders.length} records</span>
+        <div className="bg-white border border-[#e6d9cc] rounded-[24px] shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-[#efe6da] bg-[#fcfdfe] flex items-center justify-between">
+            <h3 className="font-extrabold text-sm text-[#5c040e]">Live Transactions Ledger</h3>
+            <span className="text-xs text-[#8f5b60]">{settledOrders.length} records</span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#f1f4f8] bg-[#f8fafc] text-[#64748b] font-bold text-[11px]">
+                <tr className="border-b border-[#efe6da] bg-[#f5f0e8] text-[#7b3a41] font-bold text-[11px]">
                   <th className="p-3.5">Invoice / Order #</th>
                   <th className="p-3.5">Channel</th>
                   <th className="p-3.5">Table / Customer</th>
@@ -268,29 +268,29 @@ export const ReportingModule: React.FC = () => {
                   <th className="p-3.5 text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f1f4f8]">
+              <tbody className="divide-y divide-[#efe6da]">
                 {settledOrders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-[#f8fafc] transition-colors">
+                  <tr key={ord.id} className="hover:bg-[#f5f0e8] transition-colors">
                     <td className="p-3.5">
-                      <div className="font-bold text-[#191f2d]">{ord.invoiceNumber || ord.orderNumber}</div>
-                      <div className="text-[10px] text-[#8e9bb0] font-mono">
+                      <div className="font-bold text-[#5c040e]">{ord.invoiceNumber || ord.orderNumber}</div>
+                      <div className="text-[10px] text-[#8f5b60] font-mono">
                         {new Date(ord.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </td>
                     <td className="p-3.5">
-                      <span className="px-2 py-0.5 rounded-full bg-[#f1f5f9] text-[10px] font-semibold text-[#475569] border border-[#e2e8f0]">
+                      <span className="px-2 py-0.5 rounded-full bg-[#efe6da] text-[10px] font-semibold text-[#7b3a41] border border-[#e6d9cc]">
                         {ord.orderType}
                       </span>
                     </td>
-                    <td className="p-3.5 text-[#475569]">
+                    <td className="p-3.5 text-[#7b3a41]">
                       {ord.tableNumber ? `Table ${ord.tableNumber}` : ord.customerName || 'Walk-in'}
                     </td>
-                    <td className="p-3.5 text-right text-[#475569]">₹{ord.subtotal.toFixed(2)}</td>
-                    <td className="p-3.5 text-right text-[#8e9bb0]">₹{ord.totalTax.toFixed(2)}</td>
+                    <td className="p-3.5 text-right text-[#7b3a41]">₹{ord.subtotal.toFixed(2)}</td>
+                    <td className="p-3.5 text-right text-[#8f5b60]">₹{ord.totalTax.toFixed(2)}</td>
                     <td className="p-3.5 text-right text-emerald-600 font-semibold">
                       {ord.billDiscountAmount > 0 ? `-₹${ord.billDiscountAmount.toFixed(2)}` : '—'}
                     </td>
-                    <td className="p-3.5 text-right font-black text-[#ea580c]">₹{ord.finalTotal.toFixed(2)}</td>
+                    <td className="p-3.5 text-right font-black text-[#5c040e]">₹{ord.finalTotal.toFixed(2)}</td>
                     <td className="p-3.5 text-center">
                       <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
                         {ord.status}

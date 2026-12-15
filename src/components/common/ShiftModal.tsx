@@ -40,19 +40,19 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white border border-[#eef1f6] rounded-[28px] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col">
+      <div className="bg-white border border-[#e6d9cc] rounded-[28px] w-full max-w-lg shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#eef1f6] flex items-center justify-between bg-white">
+        <div className="px-6 py-4 border-b border-[#e6d9cc] flex items-center justify-between bg-white">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-2xl bg-[#fff4ed] text-[#ea580c]">
+            <div className="p-2 rounded-2xl bg-[#f6e8ea] text-[#5c040e]">
               <Coins className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#191f2d]">Cashier Shift Drawer Manager</h3>
-              <p className="text-xs text-[#64748b]">Cash Float, Drawer Audits & Shift Handover</p>
+              <h3 className="text-base font-bold text-[#5c040e]">Cashier Shift Drawer Manager</h3>
+              <p className="text-xs text-[#7b3a41]">Cash Float, Drawer Audits & Shift Handover</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-full text-[#64748b] hover:text-[#191f2d] hover:bg-[#f1f5f9]">
+          <button onClick={onClose} className="p-1 rounded-full text-[#7b3a41] hover:text-[#5c040e] hover:bg-[#efe6da]">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -73,29 +73,29 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
 
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0]">
-                      <div className="text-[11px] text-[#64748b] font-medium">Opening Float</div>
-                      <div className="text-lg font-bold text-[#191f2d]">₹{currentShift.openingCash.toLocaleString('en-IN')}</div>
+                    <div className="p-3.5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
+                      <div className="text-[11px] text-[#7b3a41] font-medium">Opening Float</div>
+                      <div className="text-lg font-bold text-[#5c040e]">₹{currentShift.openingCash.toLocaleString('en-IN')}</div>
                     </div>
-                    <div className="p-3.5 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0]">
-                      <div className="text-[11px] text-[#64748b] font-medium">Cash Sales</div>
+                    <div className="p-3.5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
+                      <div className="text-[11px] text-[#7b3a41] font-medium">Cash Sales</div>
                       <div className="text-lg font-bold text-emerald-600">+₹{currentShift.cashSales.toLocaleString('en-IN')}</div>
                     </div>
-                    <div className="p-3.5 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0]">
-                      <div className="text-[11px] text-[#64748b] font-medium">UPI / QR Sales</div>
-                      <div className="text-lg font-bold text-[#ea580c]">₹{currentShift.upiSales.toLocaleString('en-IN')}</div>
+                    <div className="p-3.5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
+                      <div className="text-[11px] text-[#7b3a41] font-medium">UPI / QR Sales</div>
+                      <div className="text-lg font-bold text-[#5c040e]">₹{currentShift.upiSales.toLocaleString('en-IN')}</div>
                     </div>
-                    <div className="p-3.5 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0]">
-                      <div className="text-[11px] text-[#64748b] font-medium">Card / POS Machine</div>
+                    <div className="p-3.5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
+                      <div className="text-[11px] text-[#7b3a41] font-medium">Card / POS Machine</div>
                       <div className="text-lg font-bold text-blue-600">₹{currentShift.cardSales.toLocaleString('en-IN')}</div>
                     </div>
                   </div>
 
                   {/* Expected Cash in Drawer */}
-                  <div className="p-4 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] flex items-center justify-between">
+                  <div className="p-4 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc] flex items-center justify-between">
                     <div>
-                      <div className="text-xs text-[#64748b] font-medium">Expected Physical Cash in Drawer</div>
-                      <div className="text-2xl font-bold text-[#ea580c] num mt-0.5">
+                      <div className="text-xs text-[#7b3a41] font-medium">Expected Physical Cash in Drawer</div>
+                      <div className="text-2xl font-bold text-[#5c040e] num mt-0.5">
                         ₹{currentShift.expectedCashInDrawer.toLocaleString('en-IN')}
                       </div>
                     </div>
@@ -115,7 +115,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#475569] mb-1.5">
+                    <label className="block text-xs font-semibold text-[#7b3a41] mb-1.5">
                       Actual Cash Counted (₹)
                     </label>
                     <input
@@ -126,7 +126,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                       value={closingCash}
                       onChange={(e) => setClosingCash(e.target.value)}
                       placeholder={`Expected: ₹${expectedCash}`}
-                      className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#cbd5e1] text-[#191f2d] text-base font-bold focus:border-[#ea580c] outline-none"
+                      className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#cbd5e1] text-[#5c040e] text-base font-bold focus:border-[#5c040e] outline-none"
                     />
                   </div>
 
@@ -146,7 +146,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                   )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#475569] mb-1.5">
+                    <label className="block text-xs font-semibold text-[#7b3a41] mb-1.5">
                       Closing Handover Notes (Optional)
                     </label>
                     <textarea
@@ -154,7 +154,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                       value={closingNotes}
                       onChange={(e) => setClosingNotes(e.target.value)}
                       placeholder="e.g. ₹500 paid for delivery diesel expense"
-                      className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#cbd5e1] text-[#191f2d] text-xs focus:border-[#ea580c] outline-none"
+                      className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#cbd5e1] text-[#5c040e] text-xs focus:border-[#5c040e] outline-none"
                     />
                   </div>
 
@@ -162,7 +162,7 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                     <button
                       type="button"
                       onClick={() => setIsClosingStep(false)}
-                      className="flex-1 py-2.5 rounded-2xl bg-white border border-[#cbd5e1] text-[#64748b] hover:bg-[#f1f5f9] text-xs font-semibold"
+                      className="flex-1 py-2.5 rounded-2xl bg-white border border-[#cbd5e1] text-[#7b3a41] hover:bg-[#efe6da] text-xs font-semibold"
                     >
                       Back
                     </button>
@@ -179,12 +179,12 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
           ) : (
             /* Open Shift Form */
             <form onSubmit={handleOpenShift} className="space-y-4">
-              <div className="p-3.5 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] text-[#64748b] text-xs">
+              <div className="p-3.5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc] text-[#7b3a41] text-xs">
                 No active cashier shift for this terminal. Enter opening drawer cash float to start billing orders.
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#475569] mb-1.5">
+                <label className="block text-xs font-semibold text-[#7b3a41] mb-1.5">
                   Opening Drawer Cash Float (₹)
                 </label>
                 <input
@@ -193,18 +193,18 @@ export const ShiftModal: React.FC<ShiftModalProps> = ({ isOpen, onClose }) => {
                   min="0"
                   value={openingFloat}
                   onChange={(e) => setOpeningFloat(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#cbd5e1] text-[#191f2d] text-base font-bold focus:border-[#ea580c] outline-none"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#cbd5e1] text-[#5c040e] text-base font-bold focus:border-[#5c040e] outline-none"
                 />
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] text-[11px] text-[#64748b] space-y-1">
-                <div>Logged Cashier: <strong className="text-[#191f2d]">{currentUser.name}</strong> ({currentUser.role})</div>
-                <div>Terminal: <strong className="text-[#191f2d]">Main Counter Terminal 1</strong></div>
+              <div className="p-3.5 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc] text-[11px] text-[#7b3a41] space-y-1">
+                <div>Logged Cashier: <strong className="text-[#5c040e]">{currentUser.name}</strong> ({currentUser.role})</div>
+                <div>Terminal: <strong className="text-[#5c040e]">Main Counter Terminal 1</strong></div>
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-2xl bg-[#ea580c] hover:bg-[#d94e08] text-white text-xs font-bold shadow-md transition-colors whitespace-nowrap"
+                className="w-full py-3 rounded-2xl bg-[#5c040e] hover:bg-[#d94e08] text-white text-xs font-bold shadow-md transition-colors whitespace-nowrap"
               >
                 Open Shift & Begin Billing
               </button>

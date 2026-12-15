@@ -102,27 +102,27 @@ export const CaptainModule: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center bg-[#f4f5f9] p-4 select-none">
+    <div className="flex-1 flex flex-col items-center justify-center bg-[#f5f0e8] p-4 select-none">
       {/* Mobile Device Frame Simulation */}
-      <div className="w-full max-w-sm h-[780px] bg-white border-8 border-[#1e293b] rounded-[44px] shadow-2xl flex flex-col overflow-hidden relative">
+      <div className="w-full max-w-sm h-[780px] bg-white border-8 border-[#5c040e] rounded-[44px] shadow-2xl flex flex-col overflow-hidden relative">
         {/* Mobile Top Bar */}
-        <div className="h-10 bg-[#1e293b] px-6 flex items-center justify-between text-[11px] text-[#94a3b8] font-bold shrink-0">
+        <div className="h-10 bg-[#5c040e] px-6 flex items-center justify-between text-[11px] text-[#8f5b60] font-bold shrink-0">
           <span className="text-white">14:52</span>
-          <div className="w-20 h-4 bg-[#334155] rounded-full mx-auto" />
+          <div className="w-20 h-4 bg-[#5c040e] rounded-full mx-auto" />
           <span className="text-emerald-400">5G • 98%</span>
         </div>
 
         {/* App Bar */}
-        <div className="p-3 bg-white border-b border-[#eef1f6] flex items-center justify-between">
+        <div className="p-3 bg-white border-b border-[#e6d9cc] flex items-center justify-between">
           <div className="flex items-center gap-2">
             {selectedTable && (
-              <button onClick={() => setSelectedTable(null)} className="p-1 rounded-lg text-[#64748b] hover:bg-[#f1f5f9]">
+              <button onClick={() => setSelectedTable(null)} className="p-1 rounded-lg text-[#7b3a41] hover:bg-[#efe6da]">
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
             <div>
-              <div className="text-xs font-bold text-[#191f2d]">Captain App (Waiter Handheld)</div>
-              <div className="text-[10px] text-[#ea580c] font-medium">Staff: {currentUser.name}</div>
+              <div className="text-xs font-bold text-[#5c040e]">Captain App (Waiter Handheld)</div>
+              <div className="text-[10px] text-[#5c040e] font-medium">Staff: {currentUser.name}</div>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
@@ -130,14 +130,14 @@ export const CaptainModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsScannerOpen(true)}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#fff4ed] hover:bg-[#ffe7d6] text-[#ea580c] border border-orange-200 text-[10px] font-bold shadow-xs cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f6e8ea] hover:bg-[#ffe7d6] text-[#5c040e] border border-[#dcb7bc] text-[10px] font-bold shadow-xs cursor-pointer"
               >
                 <Scan className="w-3 h-3" />
                 <span>Scan Table</span>
               </button>
             )}
             {selectedTable && (
-              <span className="px-2 py-0.5 rounded-full bg-[#fff4ed] text-[#ea580c] font-bold text-xs border border-orange-200">
+              <span className="px-2 py-0.5 rounded-full bg-[#f6e8ea] text-[#5c040e] font-bold text-xs border border-[#dcb7bc]">
                 {selectedTable.number}
               </span>
             )}
@@ -147,8 +147,8 @@ export const CaptainModule: React.FC = () => {
         {/* Content View */}
         {!selectedTable ? (
           /* Table Selection View */
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f8fafc]">
-            <div className="text-xs font-bold text-[#475569]">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f5f0e8]">
+            <div className="text-xs font-bold text-[#7b3a41]">
               Select Table to Take Order
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -158,15 +158,15 @@ export const CaptainModule: React.FC = () => {
                   onClick={() => setSelectedTable(tbl)}
                   className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between transition-colors shadow-sm ${
                     tbl.status === 'AVAILABLE'
-                      ? 'bg-white border-[#e2e8f0] text-[#191f2d] hover:border-[#ea580c]'
-                      : 'bg-[#fff4ed] border-orange-200 text-[#ea580c]'
+                      ? 'bg-white border-[#e6d9cc] text-[#5c040e] hover:border-[#5c040e]'
+                      : 'bg-[#f6e8ea] border-[#dcb7bc] text-[#5c040e]'
                   }`}
                 >
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-base">{tbl.number}</span>
-                    <span className={`w-2.5 h-2.5 rounded-full ${tbl.status === 'AVAILABLE' ? 'bg-emerald-500' : 'bg-[#ea580c]'}`} />
+                    <span className={`w-2.5 h-2.5 rounded-full ${tbl.status === 'AVAILABLE' ? 'bg-emerald-500' : 'bg-[#5c040e]'}`} />
                   </div>
-                  <div className="text-[10px] text-[#64748b] mt-2 font-medium">
+                  <div className="text-[10px] text-[#7b3a41] mt-2 font-medium">
                     {tbl.capacity} Seats • {tbl.status}
                   </div>
                 </button>
@@ -175,13 +175,13 @@ export const CaptainModule: React.FC = () => {
           </div>
         ) : (
           /* Punching Menu on Table */
-          <div className="flex-1 flex flex-col overflow-hidden bg-[#f8fafc]">
+          <div className="flex-1 flex flex-col overflow-hidden bg-[#f5f0e8]">
             {/* Quick Category filter */}
-            <div className="p-2 border-b border-[#eef1f6] bg-white flex gap-1.5 overflow-x-auto scrollbar-none text-[11px]">
+            <div className="p-2 border-b border-[#e6d9cc] bg-white flex gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
               <button
                 onClick={() => setSelectedCat('all')}
                 className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition-colors ${
-                  selectedCat === 'all' ? 'bg-[#fff4ed] text-[#ea580c] border border-orange-200' : 'bg-[#f1f5f9] text-[#64748b]'
+                  selectedCat === 'all' ? 'bg-[#f6e8ea] text-[#5c040e] border border-[#dcb7bc]' : 'bg-[#efe6da] text-[#7b3a41]'
                 }`}
               >
                 All
@@ -191,7 +191,7 @@ export const CaptainModule: React.FC = () => {
                   key={c.id}
                   onClick={() => setSelectedCat(c.id)}
                   className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition-colors ${
-                    selectedCat === c.id ? 'bg-[#fff4ed] text-[#ea580c] border border-orange-200' : 'bg-[#f1f5f9] text-[#64748b]'
+                    selectedCat === c.id ? 'bg-[#f6e8ea] text-[#5c040e] border border-[#dcb7bc]' : 'bg-[#efe6da] text-[#7b3a41]'
                   }`}
                 >
                   {c.name}
@@ -205,13 +205,13 @@ export const CaptainModule: React.FC = () => {
                 <div
                   key={prod.id}
                   onClick={() => handleAddItem(prod)}
-                  className="p-2.5 rounded-2xl bg-white border border-[#e2e8f0] flex items-center justify-between cursor-pointer active:scale-95 transition-transform shadow-sm hover:border-[#ea580c]"
+                  className="p-2.5 rounded-2xl bg-white border border-[#e6d9cc] flex items-center justify-between cursor-pointer active:scale-95 transition-transform shadow-sm hover:border-[#5c040e]"
                 >
                   <div>
-                    <div className="font-bold text-xs text-[#191f2d]">{prod.name}</div>
-                    <div className="text-[11px] font-bold text-[#ea580c]">₹{prod.basePrice}</div>
+                    <div className="font-bold text-xs text-[#5c040e]">{prod.name}</div>
+                    <div className="text-[11px] font-bold text-[#5c040e]">₹{prod.basePrice}</div>
                   </div>
-                  <button className="w-7 h-7 rounded-full bg-[#ea580c] text-white flex items-center justify-center font-bold text-sm shadow">
+                  <button className="w-7 h-7 rounded-full bg-[#5c040e] text-white flex items-center justify-center font-bold text-sm shadow">
                     +
                   </button>
                 </div>
@@ -219,10 +219,10 @@ export const CaptainModule: React.FC = () => {
             </div>
 
             {/* Cart footer */}
-            <div className="p-3 border-t border-[#eef1f6] bg-white space-y-2">
+            <div className="p-3 border-t border-[#e6d9cc] bg-white space-y-2">
               <div className="flex justify-between items-center text-xs">
-                <span className="text-[#64748b]">{cartItems.length} items added</span>
-                <span className="font-bold text-[#ea580c]">
+                <span className="text-[#7b3a41]">{cartItems.length} items added</span>
+                <span className="font-bold text-[#5c040e]">
                   Total: ₹{cartItems.reduce((acc, it) => acc + it.subtotal, 0)}
                 </span>
               </div>
@@ -230,7 +230,7 @@ export const CaptainModule: React.FC = () => {
               <button
                 onClick={handleFireCaptainOrder}
                 disabled={cartItems.length === 0}
-                className="w-full py-3 rounded-2xl bg-[#ea580c] hover:bg-[#d94e08] disabled:opacity-40 text-white font-bold text-xs shadow-md flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full py-3 rounded-2xl bg-[#5c040e] hover:bg-[#d94e08] disabled:opacity-40 text-white font-bold text-xs shadow-md flex items-center justify-center gap-1.5 transition-colors"
               >
                 <ChefHat className="w-4 h-4" />
                 <span>Send KOT to Kitchen</span>

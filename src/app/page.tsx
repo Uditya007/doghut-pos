@@ -88,7 +88,7 @@ export default function RestroFlowMain() {
             const tNum = first.tableNumber || '1';
             restroStore.showNotification(
               `🔔 New Live Order: Table ${tNum}`,
-              `Customer placed Order #${first.orderNumber} (${first.items.length} items • $${first.finalTotal.toFixed(2)}) via mobile QR!`,
+              `Customer placed Order #${first.orderNumber} (${first.items.length} items • ₹${first.finalTotal.toFixed(2)}) via mobile QR!`,
               'success'
             );
           }
@@ -143,18 +143,18 @@ export default function RestroFlowMain() {
 
   if (!isMounted) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#f4f5f9] text-[#64748b] text-sm">
+      <div className="flex h-screen w-screen items-center justify-center bg-[#f5f0e8] text-[#5c040e] text-sm font-semibold">
         <div className="flex items-center gap-3">
-          <div className="h-6 w-6 rounded-full border-2 border-[#ea580c] border-t-transparent motion-safe:animate-spin" />
-          <span>Initializing RestroFlow OS</span>
+          <div className="h-6 w-6 rounded-full border-2 border-[#5c040e] border-t-transparent motion-safe:animate-spin" />
+          <span>Initializing दोghut POS</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#f4f5f9] font-sans antialiased text-[#191f2d]">
-      {/* 1. Persistent Left Navigation Sidebar matching screenshot */}
+    <div className="flex h-screen w-screen overflow-hidden bg-[#f5f0e8] font-sans antialiased text-[#5c040e]">
+      {/* 1. Persistent Left Navigation Sidebar */}
       <Sidebar 
         activeModule={activeModule} 
         onSelectModule={setActiveModule}
@@ -176,7 +176,7 @@ export default function RestroFlowMain() {
               playOrderBellSound();
             }}
             title="Click notification to test chime sound"
-            className="px-6 py-2.5 bg-white border-b border-[#eef1f6] flex items-center justify-between text-xs z-40 shadow-sm animate-in slide-in-from-top-2 cursor-pointer hover:bg-orange-50/50 transition-colors"
+            className="px-6 py-2.5 bg-[#fdfbf7] border-b border-[#e6d9cc] flex items-center justify-between text-xs z-40 shadow-sm animate-in slide-in-from-top-2 cursor-pointer hover:bg-[#f6e8ea]/50 transition-colors"
           >
             <div className="flex items-center gap-2.5">
               <span
@@ -190,11 +190,11 @@ export default function RestroFlowMain() {
                     : 'bg-blue-500'
                 }`}
               />
-              <span className="font-bold text-[#191f2d]">{notification.title}:</span>
-              <span className="text-[#64748b]">{notification.message}</span>
+              <span className="font-bold text-[#5c040e]">{notification.title}:</span>
+              <span className="text-[#7b3a41]">{notification.message}</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-[11px] text-[#ea580c] font-bold flex items-center gap-1">
+              <span className="text-[11px] text-[#5c040e] font-bold flex items-center gap-1">
                 <span>🔊 Ring Chime</span>
               </span>
               <button
@@ -202,7 +202,7 @@ export default function RestroFlowMain() {
                   e.stopPropagation();
                   restroStore.clearNotification();
                 }}
-                className="text-[#94a3b8] hover:text-[#191f2d] font-bold ml-2 text-sm"
+                className="text-[#8f5b60] hover:text-[#5c040e] font-bold ml-2 text-sm"
               >
                 ✕
               </button>

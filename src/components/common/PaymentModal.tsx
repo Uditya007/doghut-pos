@@ -121,21 +121,21 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white border border-[#eef1f6] rounded-[28px] w-full max-w-xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="bg-white border border-[#e6d9cc] rounded-[28px] w-full max-w-xl shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#eef1f6] flex items-center justify-between bg-white">
+        <div className="px-6 py-4 border-b border-[#e6d9cc] flex items-center justify-between bg-white">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-[#191f2d]">Settle & Print Invoice</h3>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#fff4ed] text-[#ea580c] font-bold border border-orange-200">
+              <h3 className="text-base font-bold text-[#5c040e]">Settle & Print Invoice</h3>
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#f6e8ea] text-[#5c040e] font-bold border border-[#dcb7bc]">
                 {order.orderNumber}
               </span>
             </div>
-            <p className="text-xs text-[#64748b] mt-0.5">
+            <p className="text-xs text-[#7b3a41] mt-0.5">
               {order.tableNumber ? `Table: ${order.tableNumber}` : order.orderType} • {order.items.length} items
             </p>
           </div>
-          <button onClick={onClose} className="p-1 rounded-full text-[#64748b] hover:text-[#191f2d] hover:bg-[#f1f5f9]">
+          <button onClick={onClose} className="p-1 rounded-full text-[#7b3a41] hover:text-[#5c040e] hover:bg-[#efe6da]">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -143,14 +143,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         {/* Content */}
         <div className="p-6 space-y-6">
           {/* Total Payable Banner */}
-          <div className="p-4 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] flex items-center justify-between">
+          <div className="p-4 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc] flex items-center justify-between">
             <div>
-              <div className="text-xs text-[#64748b] font-medium">Total Net Payable (Inc. GST)</div>
-              <div className="text-2xl font-bold text-[#ea580c] num mt-0.5">
+              <div className="text-xs text-[#7b3a41] font-medium">Total Net Payable (Inc. GST)</div>
+              <div className="text-2xl font-bold text-[#5c040e] num mt-0.5">
                 ₹{totalPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </div>
             </div>
-            <div className="text-right text-xs text-[#475569] space-y-0.5">
+            <div className="text-right text-xs text-[#7b3a41] space-y-0.5">
               <div>Subtotal: ₹{order.subtotal}</div>
               <div>GST (CGST+SGST): ₹{order.totalTax}</div>
               {order.serviceCharge > 0 && <div>Service Charge: ₹{order.serviceCharge}</div>}
@@ -160,7 +160,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
           {/* Payment Method Selector */}
           <div>
-            <label className="block text-xs font-semibold text-[#475569] mb-2 font-medium">
+            <label className="block text-xs font-semibold text-[#7b3a41] mb-2 font-medium">
               Select Payment Mode
             </label>
             <div className="grid grid-cols-5 gap-2">
@@ -179,8 +179,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                     onClick={() => setSelectedMethod(m.id as PaymentMethod)}
                     className={`p-3 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all ${
                       isSelected
-                        ? 'bg-[#fff4ed] text-[#ea580c] font-bold border-[#ea580c] shadow-sm'
-                        : 'bg-[#f8fafc] text-[#64748b] border-[#e2e8f0] hover:bg-[#f1f5f9]'
+                        ? 'bg-[#f6e8ea] text-[#5c040e] font-bold border-[#5c040e] shadow-sm'
+                        : 'bg-[#f5f0e8] text-[#7b3a41] border-[#e6d9cc] hover:bg-[#efe6da]'
                     }`}
                   >
                     <Icon className="w-5 h-5" />
@@ -192,18 +192,18 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           </div>
 
           {/* Method Specific Controls */}
-          <div className="p-4 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0]">
+          <div className="p-4 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">
             {selectedMethod === 'CASH' && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-[#64748b]">Cash Received from Guest:</span>
+                  <span className="text-xs text-[#7b3a41]">Cash Received from Guest:</span>
                   <div className="flex gap-1.5">
                     {[500, 1000, 2000].map((quickAmt) => (
                       <button
                         key={quickAmt}
                         type="button"
                         onClick={() => setTenderedCash(String(quickAmt))}
-                        className="px-2.5 py-1 rounded-lg bg-white border border-[#cbd5e1] hover:bg-[#f1f5f9] text-[11px] font-bold text-[#191f2d]"
+                        className="px-2.5 py-1 rounded-lg bg-white border border-[#cbd5e1] hover:bg-[#efe6da] text-[11px] font-bold text-[#5c040e]"
                       >
                         ₹{quickAmt}
                       </button>
@@ -215,7 +215,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   placeholder={`Min ₹${totalPayable}`}
                   value={tenderedCash}
                   onChange={(e) => setTenderedCash(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#cbd5e1] text-[#191f2d] text-lg font-bold outline-none focus:border-[#ea580c]"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#cbd5e1] text-[#5c040e] text-lg font-bold outline-none focus:border-[#5c040e]"
                 />
                 {cashGiven >= totalPayable && (
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs font-semibold text-emerald-800">
@@ -230,10 +230,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <div className="flex items-center gap-4">
                 {/* Dynamic QR Display */}
                 <div className="w-24 h-24 bg-white p-2 rounded-2xl border border-[#cbd5e1] flex items-center justify-center shrink-0 shadow-sm">
-                  <QrCode className="w-20 h-20 text-[#191f2d]" />
+                  <QrCode className="w-20 h-20 text-[#5c040e]" />
                 </div>
                 <div className="flex-1 space-y-2">
-                  <div className="text-xs text-[#191f2d] font-semibold">
+                  <div className="text-xs text-[#5c040e] font-semibold">
                     Scan using any UPI App (GPay, PhonePe, Paytm)
                   </div>
                   <input
@@ -241,7 +241,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                     placeholder="UPI Reference / UTR Number (Optional)"
                     value={transactionRef}
                     onChange={(e) => setTransactionRef(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#cbd5e1] text-[#191f2d] text-xs outline-none focus:border-[#ea580c]"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#cbd5e1] text-[#5c040e] text-xs outline-none focus:border-[#5c040e]"
                   />
                   <div className="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
                     <ShieldCheck className="w-3.5 h-3.5" />
@@ -253,7 +253,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
             {(selectedMethod === 'CREDIT_CARD' || selectedMethod === 'DEBIT_CARD') && (
               <div className="space-y-3">
-                <div className="text-xs text-[#475569]">
+                <div className="text-xs text-[#7b3a41]">
                   Swipe or Tap card on POS Terminal and verify authorization code:
                 </div>
                 <input
@@ -261,7 +261,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   placeholder="POS Auth Code / Card Last 4 Digits"
                   value={transactionRef}
                   onChange={(e) => setTransactionRef(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#cbd5e1] text-[#191f2d] text-xs outline-none focus:border-[#ea580c]"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#cbd5e1] text-[#5c040e] text-xs outline-none focus:border-[#5c040e]"
                 />
               </div>
             )}
@@ -270,7 +270,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-[#64748b] block mb-1">Cash Part (₹)</label>
+                    <label className="text-[11px] text-[#7b3a41] block mb-1">Cash Part (₹)</label>
                     <input
                       type="number"
                       placeholder="0"
@@ -280,21 +280,21 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                         setSplitCash(e.target.value);
                         setSplitUPI(String(Math.max(0, totalPayable - val)));
                       }}
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#cbd5e1] text-[#191f2d] font-bold text-sm outline-none focus:border-[#ea580c]"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#cbd5e1] text-[#5c040e] font-bold text-sm outline-none focus:border-[#5c040e]"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] text-[#64748b] block mb-1">UPI Part (₹)</label>
+                    <label className="text-[11px] text-[#7b3a41] block mb-1">UPI Part (₹)</label>
                     <input
                       type="number"
                       placeholder="0"
                       value={splitUPI}
                       onChange={(e) => setSplitUPI(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#cbd5e1] text-[#191f2d] font-bold text-sm outline-none focus:border-[#ea580c]"
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#cbd5e1] text-[#5c040e] font-bold text-sm outline-none focus:border-[#5c040e]"
                     />
                   </div>
                 </div>
-                <div className="text-[11px] text-[#64748b] flex justify-between font-medium">
+                <div className="text-[11px] text-[#7b3a41] flex justify-between font-medium">
                   <span>Combined: ₹{(parseFloat(splitCash) || 0) + (parseFloat(splitUPI) || 0)}</span>
                   <span>Required: ₹{totalPayable}</span>
                 </div>
@@ -302,11 +302,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             )}
 
             {selectedMethod === 'CUSTOMER_CREDIT' && (
-              <div className="space-y-2 text-xs text-[#475569]">
-                <div className="font-bold text-[#ea580c]">Customer Khata / Ledger Credit</div>
-                <div>Account: <strong className="text-[#191f2d]">{order.customerName || 'Registered VIP Client'}</strong></div>
-                <div>Phone: <strong className="text-[#191f2d]">{order.customerPhone || 'N/A'}</strong></div>
-                <div className="text-[11px] text-[#64748b]">
+              <div className="space-y-2 text-xs text-[#7b3a41]">
+                <div className="font-bold text-[#5c040e]">Customer Khata / Ledger Credit</div>
+                <div>Account: <strong className="text-[#5c040e]">{order.customerName || 'Registered VIP Client'}</strong></div>
+                <div>Phone: <strong className="text-[#5c040e]">{order.customerPhone || 'N/A'}</strong></div>
+                <div className="text-[11px] text-[#7b3a41]">
                   Amount ₹{totalPayable} will be added to the customer’s outstanding balance. Manager authorization is required.
                 </div>
               </div>
@@ -315,16 +315,16 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-[#eef1f6] bg-[#f8fafc] flex items-center justify-between">
+        <div className="p-4 border-t border-[#e6d9cc] bg-[#f5f0e8] flex items-center justify-between">
           <button
             onClick={onClose}
-            className="px-4 py-2.5 rounded-2xl bg-white border border-[#cbd5e1] hover:bg-[#f1f5f9] text-[#64748b] text-xs font-semibold"
+            className="px-4 py-2.5 rounded-2xl bg-white border border-[#cbd5e1] hover:bg-[#efe6da] text-[#7b3a41] text-xs font-semibold"
           >
             Cancel
           </button>
           <button
             onClick={handleSettle}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-[#ea580c] hover:bg-[#d94e08] text-white text-xs font-bold shadow-md transition-colors whitespace-nowrap"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-[#5c040e] hover:bg-[#d94e08] text-white text-xs font-bold shadow-md transition-colors whitespace-nowrap"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>Complete Payment & Settle Bill</span>

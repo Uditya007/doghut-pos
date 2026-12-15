@@ -388,7 +388,7 @@ export const BillingModule: React.FC = () => {
   const activeCategoryName = categories.find((c) => c.id === selectedCategoryId)?.name || 'Menu';
 
   const formatPrice = (val: number) => {
-    return `$${val.toFixed(2).replace('.', ',')}`;
+    return Number.isInteger(val) ? `₹${val}` : `₹${val.toFixed(2)}`;
   };
 
   const stockLookup: Record<string, string> = {
@@ -409,7 +409,7 @@ export const BillingModule: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-[#f4f5f9] select-none p-5 gap-5">
+    <div className="flex-1 flex overflow-hidden bg-[#f5f0e8] select-none p-5 gap-5">
       {/* ============================================================== */}
       {/* CENTER WORKSPACE: SEARCH, CATEGORIES, & PRODUCT CARDS GRID */}
       {/* ============================================================== */}
@@ -423,12 +423,12 @@ export const BillingModule: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search category or menu"
-                className="w-full pl-5 pr-11 py-2.5 rounded-full bg-white border border-[#e8ecf2] text-xs text-[#191f2d] placeholder-[#8e9bb0] outline-none shadow-sm focus:border-[#ea580c]"
+                className="w-full pl-5 pr-11 py-2.5 rounded-full bg-white border border-[#e6d9cc] text-xs text-[#5c040e] placeholder-[#8f5b60] outline-none shadow-sm focus:border-[#5c040e]"
               />
-              <Search className="w-4 h-4 text-[#8e9bb0] absolute right-4 top-3 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#8f5b60] absolute right-4 top-3 pointer-events-none" />
             </div>
 
-            <div className="text-xs font-bold text-[#ea580c] whitespace-nowrap">
+            <div className="text-xs font-bold text-[#5c040e] whitespace-nowrap">
               5 items out of stocks
             </div>
 
@@ -445,10 +445,10 @@ export const BillingModule: React.FC = () => {
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
                 audioStatus === 'tested'
                   ? 'bg-emerald-500 text-white border-emerald-500 shadow-xs scale-105'
-                  : 'bg-white border-[#e8ecf2] hover:border-[#ea580c] text-[#556070] hover:text-[#ea580c]'
+                  : 'bg-white border-[#e6d9cc] hover:border-[#5c040e] text-[#7b3a41] hover:text-[#5c040e]'
               }`}
             >
-              <Bell className={`w-3.5 h-3.5 ${audioStatus === 'tested' ? 'animate-bounce text-white' : 'text-[#ea580c]'}`} />
+              <Bell className={`w-3.5 h-3.5 ${audioStatus === 'tested' ? 'animate-bounce text-white' : 'text-[#5c040e]'}`} />
               <span>{audioStatus === 'tested' ? '🔔 Sound Playing!' : '🔊 Test Sound'}</span>
             </button>
           </div>
@@ -459,7 +459,7 @@ export const BillingModule: React.FC = () => {
               {/* Show only the tables which have active orders! */}
               {tablesWithActiveOrders.length > 0 && (
                 <div className="flex items-center gap-1.5 mr-1">
-                  <span className="text-[11px] font-bold text-[#8e9bb0]">Ordered:</span>
+                  <span className="text-[11px] font-bold text-[#8f5b60]">Ordered:</span>
                   {tablesWithActiveOrders.map((t) => {
                     const isSelected = selectedTable?.id === t.id || selectedTable?.number === t.number;
                     return (
@@ -472,8 +472,8 @@ export const BillingModule: React.FC = () => {
                         }}
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-[#ea580c] text-white shadow-xs scale-105'
-                            : 'bg-white border border-[#e8ecf2] text-[#191f2d] hover:border-[#ea580c]'
+                            ? 'bg-[#5c040e] text-white shadow-xs scale-105'
+                            : 'bg-white border border-[#e6d9cc] text-[#5c040e] hover:border-[#5c040e]'
                         }`}
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -486,9 +486,9 @@ export const BillingModule: React.FC = () => {
 
               <button
                 onClick={() => setShowTableSelector(!showTableSelector)}
-                className="flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#e8ecf2] text-xs font-semibold text-[#191f2d] hover:bg-[#f8fafc] shadow-sm transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#e6d9cc] text-xs font-semibold text-[#5c040e] hover:bg-[#f5f0e8] shadow-sm transition-colors cursor-pointer"
               >
-                <Layers className="w-3.5 h-3.5 text-[#ea580c]" />
+                <Layers className="w-3.5 h-3.5 text-[#5c040e]" />
                 <span>Table: {selectedTable ? selectedTable.number : 'Select'}</span>
               </button>
 
@@ -496,23 +496,23 @@ export const BillingModule: React.FC = () => {
                 type="button"
                 onClick={() => setIsScannerModalOpen(true)}
                 title="Scan Table QR to Order"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#fff4ed] border border-orange-200 text-xs font-bold text-[#ea580c] hover:bg-[#ffe7d6] shadow-xs transition-transform active:scale-95 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#f6e8ea] border border-[#dcb7bc] text-xs font-bold text-[#5c040e] hover:bg-[#ffe7d6] shadow-xs transition-transform active:scale-95 cursor-pointer"
               >
                 <Scan className="w-3.5 h-3.5" />
                 <span>Scan</span>
               </button>
 
               {showTableSelector && (
-                <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-[#e8ecf2] rounded-2xl shadow-xl p-3 z-50">
+                <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-[#e6d9cc] rounded-2xl shadow-xl p-3 z-50">
                   <div className="flex items-center justify-between mb-2 px-1">
-                    <span className="text-[11px] font-semibold text-[#8e9bb0]">Floor Plan (10 Tables)</span>
+                    <span className="text-[11px] font-semibold text-[#8f5b60]">Floor Plan (10 Tables)</span>
                     <button
                       type="button"
                       onClick={() => {
                         setShowTableSelector(false);
                         setIsScannerModalOpen(true);
                       }}
-                      className="text-[11px] font-bold text-[#ea580c] flex items-center gap-1 hover:underline cursor-pointer"
+                      className="text-[11px] font-bold text-[#5c040e] flex items-center gap-1 hover:underline cursor-pointer"
                     >
                       <Scan className="w-3 h-3" />
                       <span>Scan QR</span>
@@ -528,10 +528,10 @@ export const BillingModule: React.FC = () => {
                         }}
                         className={`py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                           selectedTable?.id === t.id
-                            ? 'bg-[#ea580c] text-white border-[#ea580c]'
+                            ? 'bg-[#5c040e] text-white border-[#5c040e]'
                             : t.status === 'OCCUPIED'
-                            ? 'bg-[#fff4ed] text-[#ea580c] border-[#fed7aa]'
-                            : 'bg-[#f8fafc] text-[#334155] border-[#e2e8f0]'
+                            ? 'bg-[#f6e8ea] text-[#5c040e] border-[#dcb7bc]'
+                            : 'bg-[#f5f0e8] text-[#5c040e] border-[#e6d9cc]'
                         }`}
                       >
                         {t.number}
@@ -545,7 +545,7 @@ export const BillingModule: React.FC = () => {
         </div>
 
         {/* Category Pill Buttons Strip (Matching Pizza, Burger, Rice, Snacks, Drinks) */}
-        <div className="flex gap-2.5 overflow-x-auto pb-2 scrollbar-none mb-4">
+        <div className="flex gap-2.5 overflow-x-auto pb-2 no-scrollbar mb-4">
           {categories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
             const emoji = categoryIcons[cat.id] || '🍴';
@@ -555,8 +555,8 @@ export const BillingModule: React.FC = () => {
                 onClick={() => setSelectedCategoryId(cat.id)}
                 className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                   isSelected
-                    ? 'bg-[#fff4ed] text-[#ea580c] border border-[#fed7aa] shadow-sm'
-                    : 'bg-[#f4f5f8] text-[#556070] hover:bg-[#e9ecf2]'
+                    ? 'bg-[#f6e8ea] text-[#5c040e] border border-[#dcb7bc] shadow-sm'
+                    : 'bg-[#f5f0e8] text-[#7b3a41] hover:bg-[#e9ecf2]'
                 }`}
               >
                 <span>{emoji}</span>
@@ -568,10 +568,10 @@ export const BillingModule: React.FC = () => {
 
         {/* Section Title: e.g. "Choose Pizza" (Left) + "10 Pizza Result" (Right) */}
         <div className="flex items-center justify-between mb-4 px-1">
-          <h2 className="text-lg font-bold text-[#191f2d] tracking-tight">
+          <h2 className="text-lg font-bold text-[#5c040e] tracking-tight">
             Choose {selectedCategoryId === 'all' ? 'Menu' : activeCategoryName}
           </h2>
-          <span className="text-xs text-[#8e9bb0] font-medium">
+          <span className="text-xs text-[#8f5b60] font-medium">
             {filteredProducts.length} {activeCategoryName} Result
           </span>
         </div>
@@ -580,17 +580,17 @@ export const BillingModule: React.FC = () => {
         <div className="flex-1 overflow-y-auto pr-1">
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-5 pb-6">
             {filteredProducts.map((prod) => {
-              const displayImage = prod.imageUrl || 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400';
-              const availabilityText = stockLookup[prod.id] || '12 Portions Available';
+              const displayImage = prod.imageUrl || 'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=400';
+              const availabilityText = stockLookup[prod.id] || 'Freshly Prepared';
 
               return (
                 <div
                   key={prod.id}
                   onClick={() => handleItemClick(prod)}
-                  className="bg-white rounded-[28px] p-5 border border-[#eef1f6] hover:border-[#fed7aa] hover:shadow-md transition-colors transition-shadow cursor-pointer flex flex-col items-center text-center group active:scale-[0.99]"
+                  className="bg-[#fdfbf7] rounded-[28px] p-5 border border-[#e6d9cc] hover:border-[#5c040e]/40 hover:shadow-md transition-colors transition-shadow cursor-pointer flex flex-col items-center text-center group active:scale-[0.99]"
                 >
                   {/* Round Dish Food Image */}
-                  <div className="w-36 h-36 rounded-full overflow-hidden mb-4 shadow-sm group-hover:scale-105 transition-transform bg-[#f8fafc] flex items-center justify-center">
+                  <div className="w-36 h-36 rounded-full overflow-hidden mb-4 shadow-sm group-hover:scale-105 transition-transform bg-[#f5f0e8] flex items-center justify-center">
                     <img
                       src={displayImage}
                       alt={prod.name}
@@ -599,17 +599,17 @@ export const BillingModule: React.FC = () => {
                   </div>
 
                   {/* Title */}
-                  <h3 className="font-bold text-[15px] text-[#191f2d] leading-snug line-clamp-1 mb-1">
+                  <h3 className="font-bold text-[15px] text-[#5c040e] leading-snug line-clamp-1 mb-1">
                     {prod.name}
                   </h3>
 
                   {/* Price */}
-                  <div className="text-base font-extrabold text-[#ea580c] num mb-1">
+                  <div className="text-base font-extrabold text-[#5c040e] num mb-1">
                     {formatPrice(prod.basePrice)}
                   </div>
 
                   {/* Availability / Portions Available */}
-                  <div className="text-[11px] text-[#8e9bb0] font-medium">
+                  <div className="text-[11px] text-[#8f5b60] font-medium">
                     {availabilityText}
                   </div>
                 </div>
@@ -622,13 +622,13 @@ export const BillingModule: React.FC = () => {
       {/* ============================================================== */}
       {/* RIGHT PANEL: CURRENT ORDERS & RUNNING BILL (MATCHING SCREENSHOT) */}
       {/* ============================================================== */}
-      <div className="w-[360px] bg-white rounded-[32px] border border-[#eef1f6] flex flex-col shadow-sm shrink-0 overflow-hidden">
+      <div className="w-[360px] bg-[#fdfbf7] rounded-[32px] border border-[#e6d9cc] flex flex-col shadow-sm shrink-0 overflow-hidden">
         {/* Header: Current Orders #<orderNumber> | Table <tableNumber> */}
         <div className="p-6 pb-3">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <div className="text-xs text-[#8e9bb0] font-medium">Current Orders</div>
-              <div className="text-xl font-extrabold text-[#191f2d] mt-0.5 flex items-center gap-2">
+              <div className="text-xs text-[#8f5b60] font-medium">Current Orders</div>
+              <div className="text-xl font-extrabold text-[#5c040e] mt-0.5 flex items-center gap-2">
                 <span>
                   {activeOrder
                     ? activeOrder.orderNumber.startsWith('#')
@@ -652,7 +652,7 @@ export const BillingModule: React.FC = () => {
                       }
                     }}
                     title="Clear / Cancel this order and free table"
-                    className="p-1 rounded-lg text-[#94a3b8] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    className="p-1 rounded-lg text-[#8f5b60] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -662,7 +662,7 @@ export const BillingModule: React.FC = () => {
                     type="button"
                     onClick={() => setDraftItems([])}
                     title="Clear draft items"
-                    className="p-1 rounded-lg text-[#94a3b8] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                    className="p-1 rounded-lg text-[#8f5b60] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -672,8 +672,8 @@ export const BillingModule: React.FC = () => {
 
             <div className="flex items-center gap-2">
               <div className="text-right">
-                <div className="text-xs text-[#8e9bb0] font-medium">Table</div>
-                <div className="text-xl font-extrabold text-[#191f2d] mt-0.5">
+                <div className="text-xs text-[#8f5b60] font-medium">Table</div>
+                <div className="text-xl font-extrabold text-[#5c040e] mt-0.5">
                   {activeOrderType === 'DINE_IN' ? selectedTable?.number || 'T1' : 'T1'}
                 </div>
               </div>
@@ -683,7 +683,7 @@ export const BillingModule: React.FC = () => {
                 type="button"
                 onClick={() => setIsQRStandeeOpen(true)}
                 title="Generate Customer Table QR Standee & Open Site"
-                className="w-10 h-10 rounded-2xl bg-[#fff4ed] hover:bg-[#ffe7d6] text-[#ea580c] border border-orange-200 flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
+                className="w-10 h-10 rounded-2xl bg-[#f6e8ea] hover:bg-[#ffe7d6] text-[#5c040e] border border-[#dcb7bc] flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
               >
                 <QrCode className="w-5 h-5 group-hover:scale-110 transition-transform" />
               </button>
@@ -693,21 +693,21 @@ export const BillingModule: React.FC = () => {
                 type="button"
                 onClick={() => setIsScannerModalOpen(true)}
                 title="Scan Table QR Code or Barcode to Order"
-                className="w-10 h-10 rounded-2xl bg-[#191f2d] hover:bg-[#2c364c] text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
+                className="w-10 h-10 rounded-2xl bg-[#5c040e] hover:bg-[#2c364c] text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
               >
-                <Scan className="w-5 h-5 group-hover:scale-110 transition-transform text-[#ea580c]" />
+                <Scan className="w-5 h-5 group-hover:scale-110 transition-transform text-[#5c040e]" />
               </button>
             </div>
           </div>
 
           {/* Dine In / Take Away Segmented Pills */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-[#f4f5f9] rounded-full">
+          <div className="grid grid-cols-2 gap-2 p-1 bg-[#f5f0e8] rounded-full">
             <button
               onClick={() => setActiveOrderType('DINE_IN')}
               className={`py-2 rounded-full text-xs font-bold transition-colors ${
                 activeOrderType === 'DINE_IN'
-                  ? 'bg-[#ea580c] text-white shadow-sm'
-                  : 'text-[#64748b] hover:text-[#191f2d]'
+                  ? 'bg-[#5c040e] text-white shadow-sm'
+                  : 'text-[#7b3a41] hover:text-[#5c040e]'
               }`}
             >
               Dine In
@@ -716,8 +716,8 @@ export const BillingModule: React.FC = () => {
               onClick={() => setActiveOrderType('TAKEAWAY')}
               className={`py-2 rounded-full text-xs font-bold transition-colors ${
                 activeOrderType === 'TAKEAWAY'
-                  ? 'bg-[#ea580c] text-white shadow-sm'
-                  : 'text-[#64748b] hover:text-[#191f2d]'
+                  ? 'bg-[#5c040e] text-white shadow-sm'
+                  : 'text-[#7b3a41] hover:text-[#5c040e]'
               }`}
             >
               Take Away
@@ -728,12 +728,12 @@ export const BillingModule: React.FC = () => {
         {/* Order Items List with Thumbnail, Modifiers, Price, (-) qty (+), and Delete Trash button */}
         <div className="flex-1 overflow-y-auto px-6 py-2 space-y-4">
           {currentItems.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center text-[#94a3b8] py-12">
-              <div className="w-12 h-12 rounded-full bg-[#f8fafc] flex items-center justify-center mb-2 text-[#94a3b8]">
+            <div className="h-full flex flex-col items-center justify-center text-center text-[#8f5b60] py-12">
+              <div className="w-12 h-12 rounded-full bg-[#f5f0e8] flex items-center justify-center mb-2 text-[#8f5b60]">
                 🍽️
               </div>
-              <div className="text-xs font-semibold text-[#475569]">No items in current order</div>
-              <div className="text-[11px] text-[#94a3b8]">Tap items on the left to add</div>
+              <div className="text-xs font-semibold text-[#7b3a41]">No items in current order</div>
+              <div className="text-[11px] text-[#8f5b60]">Tap items on the left to add</div>
             </div>
           ) : (
             currentItems.map((item, idx) => {
@@ -742,26 +742,26 @@ export const BillingModule: React.FC = () => {
               return (
                 <div key={`${item.id}-${idx}`} className="flex items-center justify-between gap-3 group">
                   {/* Circular Item Thumbnail */}
-                  <div className="w-12 h-12 rounded-full overflow-hidden bg-[#f4f5f9] shrink-0 border border-[#f1f4f8]">
+                  <div className="w-12 h-12 rounded-full overflow-hidden bg-[#f5f0e8] shrink-0 border border-[#efe6da]">
                     <img src={itemImg} alt={item.productName} className="w-full h-full object-cover rounded-full" />
                   </div>
 
                   {/* Item Info & Modifiers */}
                   <div className="flex-1 min-w-0">
-                    <h4 className="font-bold text-xs text-[#191f2d] truncate">
+                    <h4 className="font-bold text-xs text-[#5c040e] truncate">
                       {item.productName}
                     </h4>
 
                     {/* Modifiers & Notes */}
-                    <div className="text-[11px] text-[#8e9bb0] space-y-0.5 mt-0.5 leading-tight">
+                    <div className="text-[11px] text-[#8f5b60] space-y-0.5 mt-0.5 leading-tight">
                       {item.variantName && <div>Portion: {item.variantName}</div>}
                       {(item.selectedModifiers || []).map((m) => (
                         <div key={m.optionId}>{m.name.includes('Crust') ? `Crust : ${m.name}` : `Extras : ${m.name}`}</div>
                       ))}
-                      {item.notes && <div className="text-[#8e9bb0]">Note : {item.notes}</div>}
+                      {item.notes && <div className="text-[#8f5b60]">Note : {item.notes}</div>}
                     </div>
 
-                    <div className="text-xs font-bold text-[#191f2d] num mt-1">
+                    <div className="text-xs font-bold text-[#5c040e] num mt-1">
                       {formatPrice(item.unitPrice)}
                     </div>
                   </div>
@@ -772,18 +772,18 @@ export const BillingModule: React.FC = () => {
                       type="button"
                       onClick={() => handleUpdateQuantity(idx, -1)}
                       title="Decrease quantity (removes if 0)"
-                      className="w-5 h-5 rounded-full bg-[#f4f5f9] hover:bg-[#e2e8f0] flex items-center justify-center text-[#475569] text-xs font-bold cursor-pointer transition-colors"
+                      className="w-5 h-5 rounded-full bg-[#f5f0e8] hover:bg-[#e6d9cc] flex items-center justify-center text-[#7b3a41] text-xs font-bold cursor-pointer transition-colors"
                     >
                       <Minus className="w-3 h-3" />
                     </button>
-                    <span className="w-5 text-center text-xs font-bold text-[#191f2d] num">
+                    <span className="w-5 text-center text-xs font-bold text-[#5c040e] num">
                       {item.quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleUpdateQuantity(idx, 1)}
                       title="Increase quantity"
-                      className="w-5 h-5 rounded-full bg-[#f4f5f9] hover:bg-[#e2e8f0] flex items-center justify-center text-[#475569] text-xs font-bold cursor-pointer transition-colors"
+                      className="w-5 h-5 rounded-full bg-[#f5f0e8] hover:bg-[#e6d9cc] flex items-center justify-center text-[#7b3a41] text-xs font-bold cursor-pointer transition-colors"
                     >
                       <Plus className="w-3 h-3" />
                     </button>
@@ -791,7 +791,7 @@ export const BillingModule: React.FC = () => {
                       type="button"
                       onClick={() => handleRemoveItem(idx)}
                       title="Remove item from order"
-                      className="p-1 text-[#94a3b8] hover:text-rose-600 transition-colors ml-0.5 cursor-pointer"
+                      className="p-1 text-[#8f5b60] hover:text-rose-600 transition-colors ml-0.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -799,7 +799,7 @@ export const BillingModule: React.FC = () => {
                       type="button"
                       onClick={() => handleItemClick(products.find((p) => p.id === item.productId) || products[0])}
                       title="Customize item"
-                      className="p-1 text-[#94a3b8] hover:text-[#ea580c] transition-colors cursor-pointer"
+                      className="p-1 text-[#8f5b60] hover:text-[#5c040e] transition-colors cursor-pointer"
                     >
                       <Edit3 className="w-3 h-3" />
                     </button>
@@ -811,20 +811,20 @@ export const BillingModule: React.FC = () => {
         </div>
 
         {/* Bottom Financial Summary: Items, Tax, Total */}
-        <div className="p-6 border-t border-[#f1f4f8] bg-white space-y-2">
-          <div className="flex justify-between text-xs text-[#64748b]">
+        <div className="p-6 border-t border-[#efe6da] bg-white space-y-2">
+          <div className="flex justify-between text-xs text-[#7b3a41]">
             <span>Items({currentItems.reduce((acc, it) => acc + it.quantity, 0)})</span>
-            <span className="font-semibold text-[#191f2d] num">{formatPrice(financials.subtotal)}</span>
+            <span className="font-semibold text-[#5c040e] num">{formatPrice(financials.subtotal)}</span>
           </div>
 
-          <div className="flex justify-between text-xs text-[#64748b]">
+          <div className="flex justify-between text-xs text-[#7b3a41]">
             <span>Tax (10%)</span>
-            <span className="font-semibold text-[#191f2d] num">{formatPrice(financials.totalTax)}</span>
+            <span className="font-semibold text-[#5c040e] num">{formatPrice(financials.totalTax)}</span>
           </div>
 
-          <div className="flex justify-between text-base font-bold text-[#191f2d] pt-1">
+          <div className="flex justify-between text-base font-bold text-[#5c040e] pt-1">
             <span>Total</span>
-            <span className="text-lg text-[#191f2d] num font-extrabold">{formatPrice(financials.finalTotal)}</span>
+            <span className="text-lg text-[#5c040e] num font-extrabold">{formatPrice(financials.finalTotal)}</span>
           </div>
 
           {/* Action Button: Full-width Orange "Print Bills" Button */}
@@ -837,7 +837,7 @@ export const BillingModule: React.FC = () => {
                 setIsPaymentModalOpen(true);
               }}
               disabled={currentItems.length === 0}
-              className="w-full py-4 rounded-2xl bg-[#ea580c] hover:bg-[#c2410c] disabled:opacity-40 text-white font-bold text-xs shadow-sm transition-colors text-center cursor-pointer"
+              className="w-full py-4 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] disabled:opacity-40 text-white font-bold text-xs shadow-sm transition-colors text-center cursor-pointer"
             >
               Print Bills
             </button>
@@ -848,16 +848,16 @@ export const BillingModule: React.FC = () => {
       {/* Product Customization / Modifiers Modal */}
       {customizingProduct && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-xl border border-[#e8ecf2]">
+          <div className="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-xl border border-[#e6d9cc]">
             <div>
-              <h3 className="font-bold text-base text-[#191f2d]">{customizingProduct.name}</h3>
-              <p className="text-xs text-[#64748b]">{customizingProduct.description}</p>
+              <h3 className="font-bold text-base text-[#5c040e]">{customizingProduct.name}</h3>
+              <p className="text-xs text-[#7b3a41]">{customizingProduct.description}</p>
             </div>
 
             {/* Variants */}
             {customizingProduct.variants && customizingProduct.variants.length > 0 && (
               <div>
-                <label className="text-xs font-semibold text-[#191f2d] block mb-2">
+                <label className="text-xs font-semibold text-[#5c040e] block mb-2">
                   Select Portion
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -867,8 +867,8 @@ export const BillingModule: React.FC = () => {
                       onClick={() => setSelectedVariant(v)}
                       className={`p-3 rounded-2xl border text-left text-xs font-semibold transition-colors ${
                         selectedVariant?.id === v.id
-                          ? 'bg-[#fff4ed] text-[#ea580c] border-[#ea580c]'
-                          : 'bg-[#f8fafc] text-[#334155] border-[#e2e8f0]'
+                          ? 'bg-[#f6e8ea] text-[#5c040e] border-[#5c040e]'
+                          : 'bg-[#f5f0e8] text-[#5c040e] border-[#e6d9cc]'
                       }`}
                     >
                       <div>{v.name}</div>
@@ -882,7 +882,7 @@ export const BillingModule: React.FC = () => {
             {/* Modifiers */}
             {customizingProduct.modifierGroups && customizingProduct.modifierGroups.map((group) => (
               <div key={group.id}>
-                <label className="text-xs font-semibold text-[#191f2d] block mb-2">
+                <label className="text-xs font-semibold text-[#5c040e] block mb-2">
                   {group.name}
                 </label>
                 <div className="space-y-1.5">
@@ -910,8 +910,8 @@ export const BillingModule: React.FC = () => {
                         }}
                         className={`w-full p-2.5 rounded-xl border text-xs flex items-center justify-between transition-colors ${
                           isSelected
-                            ? 'bg-[#fff4ed] border-[#ea580c] text-[#ea580c] font-bold'
-                            : 'bg-[#f8fafc] border-[#e2e8f0] text-[#334155]'
+                            ? 'bg-[#f6e8ea] border-[#5c040e] text-[#5c040e] font-bold'
+                            : 'bg-[#f5f0e8] border-[#e6d9cc] text-[#5c040e]'
                         }`}
                       >
                         <span>{opt.name}</span>
@@ -925,7 +925,7 @@ export const BillingModule: React.FC = () => {
 
             {/* Special Instructions */}
             <div>
-              <label className="text-xs font-semibold text-[#191f2d] block mb-1">
+              <label className="text-xs font-semibold text-[#5c040e] block mb-1">
                 Kitchen Instructions
               </label>
               <input
@@ -933,20 +933,20 @@ export const BillingModule: React.FC = () => {
                 placeholder="e.g. Less spicy, extra sauce"
                 value={itemNote}
                 onChange={(e) => setItemNote(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] text-xs text-[#191f2d] outline-none focus:border-[#ea580c]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#f5f0e8] border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
               />
             </div>
 
             <div className="flex gap-2 pt-2">
               <button
                 onClick={() => setCustomizingProduct(null)}
-                className="flex-1 py-2.5 rounded-xl bg-[#f1f5f9] text-[#475569] text-xs font-semibold"
+                className="flex-1 py-2.5 rounded-xl bg-[#efe6da] text-[#7b3a41] text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmCustomization}
-                className="flex-1 py-2.5 rounded-xl bg-[#ea580c] text-white text-xs font-bold shadow-sm"
+                className="flex-1 py-2.5 rounded-xl bg-[#5c040e] text-white text-xs font-bold shadow-sm"
               >
                 Add to Bill
               </button>

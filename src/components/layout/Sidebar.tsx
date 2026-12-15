@@ -68,22 +68,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   return (
-    <aside className="w-[84px] bg-white border-r border-[#eef1f6] flex flex-col items-center py-4 shrink-0 select-none z-30">
-      {/* Brand Dark Crescent Logo as in screenshot */}
-      <div className="mb-4 flex items-center justify-center">
-        <div 
+    <aside className="w-[84px] bg-[#5c040e] border-r border-[#42030a] flex flex-col items-center py-4 shrink-0 select-none z-30 shadow-md">
+      {/* दोghut Brand Logo */}
+      <div className="mb-4 flex items-center justify-center px-2">
+        <button
+          type="button"
           onClick={() => onSelectModule('billing')}
-          className="w-11 h-11 rounded-full bg-[#191f2d] flex items-center justify-center text-white shadow-sm hover:scale-105 transition-transform cursor-pointer"
+          title="दोghut POS"
+          className="w-full py-1.5 px-1.5 rounded-2xl bg-[#f5f0e8]/10 hover:bg-[#f5f0e8]/20 border border-[#f5f0e8]/15 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
         >
-          <svg className="w-6 h-6 text-[#ea580c]" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="12" r="10" fill="#191f2d" />
-            <path d="M12 5a7 7 0 1 0 7 7 1 1 0 0 1 1.9.5A9 9 0 1 1 12 3a1 1 0 0 1 0 2z" fill="#ea580c" />
-          </svg>
-        </div>
+          <img
+            src="/doghut-logo-transparent.png"
+            alt="दोghut"
+            className="h-7 w-auto object-contain"
+          />
+        </button>
       </div>
 
-      {/* Navigation Items (Exact Vertical Icon + Label Stack from reference) */}
-      <nav className="flex-1 w-full px-2 space-y-1.5 overflow-y-auto scrollbar-none flex flex-col items-center">
+      {/* Navigation Items */}
+      <nav className="flex-1 w-full px-2 space-y-1.5 overflow-y-auto no-scrollbar flex flex-col items-center">
         {navItems.map((item, idx) => {
           const Icon = item.icon;
           const isActive = activeModule === item.id;
@@ -101,17 +104,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               className={`w-[66px] py-2.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors relative cursor-pointer ${
                 isActive
-                  ? 'bg-[#fff4ed] text-[#ea580c] font-bold shadow-sm'
-                  : 'text-[#8e9bb0] hover:text-[#191f2d] hover:bg-[#f8fafc]'
+                  ? 'bg-[#f5f0e8] text-[#5c040e] font-bold shadow-sm'
+                  : 'text-[#f5f0e8]/75 hover:text-[#f5f0e8] hover:bg-[#f5f0e8]/10'
               }`}
             >
               <div className="relative">
-                <Icon className={`w-5 h-5 ${isActive ? 'text-[#ea580c]' : 'text-[#8e9bb0]'}`} />
+                <Icon className={`w-5 h-5 ${isActive ? 'text-[#5c040e]' : 'text-[#f5f0e8]/80'}`} />
                 {item.hasDot && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#ea580c]" />
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-300" />
                 )}
                 {item.badge && (
-                  <span className="absolute -top-1 -right-2 px-1 rounded-full bg-[#ea580c] text-white text-[9px] font-bold leading-tight">
+                  <span className="absolute -top-1 -right-2 px-1 rounded-full bg-amber-300 text-[#5c040e] text-[9px] font-bold leading-tight">
                     {item.badge}
                   </span>
                 )}
@@ -125,15 +128,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       {/* Bottom Profile Avatar & Label */}
-      <div className="pt-3 border-t border-[#f1f4f8] w-full flex flex-col items-center">
+      <div className="pt-3 border-t border-[#f5f0e8]/15 w-full flex flex-col items-center">
         <button 
           onClick={() => {
             if (onOpenProfileModal) onOpenProfileModal();
             else onSelectModule('saas-admin');
           }}
-          className="flex flex-col items-center gap-1 text-[#8e9bb0] hover:text-[#191f2d] transition-colors group cursor-pointer"
+          className="flex flex-col items-center gap-1 text-[#f5f0e8]/80 hover:text-[#f5f0e8] transition-colors group cursor-pointer"
         >
-          <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white shadow-sm bg-[#e8ecf2]">
+          <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-[#f5f0e8]/70 shadow-sm bg-[#42030a]">
             <img 
               src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150" 
               alt="Profile" 
