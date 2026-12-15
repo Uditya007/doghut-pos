@@ -13,7 +13,8 @@ import {
   Clock, 
   Megaphone, 
   ChefHat, 
-  Settings 
+  Settings,
+  User
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 
@@ -127,23 +128,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      {/* Bottom Profile Avatar & Label */}
+      {/* Bottom Shift / Operator Button (No profile picture) */}
       <div className="pt-3 border-t border-[#f5f0e8]/15 w-full flex flex-col items-center">
         <button 
+          type="button"
           onClick={() => {
             if (onOpenProfileModal) onOpenProfileModal();
             else onSelectModule('saas-admin');
           }}
-          className="flex flex-col items-center gap-1 text-[#f5f0e8]/80 hover:text-[#f5f0e8] transition-colors group cursor-pointer"
+          className="w-[66px] py-2 rounded-2xl flex flex-col items-center justify-center gap-1 text-[#f5f0e8]/80 hover:text-[#f5f0e8] hover:bg-[#f5f0e8]/10 transition-colors cursor-pointer"
         >
-          <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-[#f5f0e8]/70 shadow-sm bg-[#42030a]">
-            <img 
-              src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150" 
-              alt="Profile" 
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <span className="text-[10px] font-medium leading-none">Profile</span>
+          <User className="w-5 h-5" />
+          <span className="text-[10px] font-medium leading-none">Shift</span>
         </button>
       </div>
     </aside>

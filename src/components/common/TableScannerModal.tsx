@@ -72,7 +72,7 @@ export const TableScannerModal: React.FC<TableScannerModalProps> = ({
     );
 
     if (matchedProduct && onScanProduct) {
-      setScannedFeedback(`Scanned Barcode: ${matchedProduct.name} ($${matchedProduct.basePrice})`);
+      setScannedFeedback(`Scanned Barcode: ${matchedProduct.name} (₹${matchedProduct.basePrice})`);
       setTimeout(() => {
         onScanProduct(matchedProduct);
         onClose();

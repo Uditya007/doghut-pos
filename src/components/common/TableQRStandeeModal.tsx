@@ -261,7 +261,7 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
             href={`/order/${selectedTable.number}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#5c040e] hover:bg-[#d94e08] text-white font-bold text-xs shadow-sm transition-transform active:scale-95 cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] text-white font-bold text-xs shadow-sm transition-transform active:scale-95 cursor-pointer"
           >
             <ExternalLink className="w-4 h-4" />
             <span>Open Customer Site (Table {selectedTable.number})</span>

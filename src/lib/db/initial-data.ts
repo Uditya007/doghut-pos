@@ -86,7 +86,6 @@ export const INITIAL_USERS: User[] = [
     role: 'BUSINESS_OWNER',
     phone: '+91 98111 22334',
     outletId: 'out-indiranagar-01',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
     pin: '1111',
   },
   {

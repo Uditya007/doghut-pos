@@ -456,37 +456,9 @@ export const BillingModule: React.FC = () => {
           {/* Quick Table Selector & Scanner Trigger */}
           {activeOrderType === 'DINE_IN' && (
             <div className="relative flex items-center gap-2">
-              {/* Show only the tables which have active orders! */}
-              {tablesWithActiveOrders.length > 0 && (
-                <div className="flex items-center gap-1.5 mr-1">
-                  <span className="text-[11px] font-bold text-[#8f5b60]">Ordered:</span>
-                  {tablesWithActiveOrders.map((t) => {
-                    const isSelected = selectedTable?.id === t.id || selectedTable?.number === t.number;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedTableNumber(t.number);
-                          setShowTableSelector(false);
-                        }}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#5c040e] text-white shadow-xs scale-105'
-                            : 'bg-white border border-[#e6d9cc] text-[#5c040e] hover:border-[#5c040e]'
-                        }`}
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        <span>Table {t.number}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
               <button
                 onClick={() => setShowTableSelector(!showTableSelector)}
-                className="flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#e6d9cc] text-xs font-semibold text-[#5c040e] hover:bg-[#f5f0e8] shadow-sm transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#fdfbf7] border border-[#e6d9cc] text-xs font-semibold text-[#5c040e] hover:bg-[#efe6da] shadow-sm transition-colors cursor-pointer"
               >
                 <Layers className="w-3.5 h-3.5 text-[#5c040e]" />
                 <span>Table: {selectedTable ? selectedTable.number : 'Select'}</span>
@@ -496,16 +468,16 @@ export const BillingModule: React.FC = () => {
                 type="button"
                 onClick={() => setIsScannerModalOpen(true)}
                 title="Scan Table QR to Order"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#f6e8ea] border border-[#dcb7bc] text-xs font-bold text-[#5c040e] hover:bg-[#ffe7d6] shadow-xs transition-transform active:scale-95 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#f6e8ea] border border-[#dcb7bc] text-xs font-bold text-[#5c040e] hover:bg-[#ebd6d9] shadow-xs transition-transform active:scale-95 cursor-pointer"
               >
                 <Scan className="w-3.5 h-3.5" />
                 <span>Scan</span>
               </button>
 
               {showTableSelector && (
-                <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-[#e6d9cc] rounded-2xl shadow-xl p-3 z-50">
+                <div className="absolute right-0 top-full mt-2 w-72 bg-[#fdfbf7] border border-[#e6d9cc] rounded-2xl shadow-xl p-3 z-50">
                   <div className="flex items-center justify-between mb-2 px-1">
-                    <span className="text-[11px] font-semibold text-[#8f5b60]">Floor Plan (10 Tables)</span>
+                    <span className="text-[11px] font-semibold text-[#8f5b60]">Floor Plan (Table 1 – Table 10)</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -528,7 +500,7 @@ export const BillingModule: React.FC = () => {
                         }}
                         className={`py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                           selectedTable?.id === t.id
-                            ? 'bg-[#5c040e] text-white border-[#5c040e]'
+                            ? 'bg-[#5c040e] text-[#f5f0e8] border-[#5c040e]'
                             : t.status === 'OCCUPIED'
                             ? 'bg-[#f6e8ea] text-[#5c040e] border-[#dcb7bc]'
                             : 'bg-[#f5f0e8] text-[#5c040e] border-[#e6d9cc]'
@@ -544,7 +516,41 @@ export const BillingModule: React.FC = () => {
           )}
         </div>
 
-        {/* Category Pill Buttons Strip (Matching Pizza, Burger, Rice, Snacks, Drinks) */}
+        {/* Table 1 to Table 10 Quick-Switch Bar */}
+        {activeOrderType === 'DINE_IN' && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 no-scrollbar mb-3">
+            <span className="text-[11px] font-bold text-[#7b3a41] whitespace-nowrap mr-1">Tables:</span>
+            {tables.map((t) => {
+              const isSelected = selectedTable?.id === t.id || selectedTable?.number === t.number;
+              const hasActiveOrder = tablesWithActiveOrders.some((at) => at.id === t.id);
+              const tableLabel = t.number.replace(/^T(\d+)$/i, 'Table $1');
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTableNumber(t.number);
+                    setShowTableSelector(false);
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                    isSelected
+                      ? 'bg-[#5c040e] text-[#f5f0e8] shadow-xs'
+                      : hasActiveOrder
+                      ? 'bg-[#fdfbf7] border border-[#5c040e]/40 text-[#5c040e] hover:border-[#5c040e]'
+                      : 'bg-[#fdfbf7]/80 border border-[#e6d9cc] text-[#7b3a41] hover:border-[#5c040e]/50 hover:text-[#5c040e]'
+                  }`}
+                >
+                  {hasActiveOrder && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  )}
+                  <span>{tableLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Category Pill Buttons Strip */}
         <div className="flex gap-2.5 overflow-x-auto pb-2 no-scrollbar mb-4">
           {categories.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
@@ -556,7 +562,7 @@ export const BillingModule: React.FC = () => {
                 className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                   isSelected
                     ? 'bg-[#f6e8ea] text-[#5c040e] border border-[#dcb7bc] shadow-sm'
-                    : 'bg-[#f5f0e8] text-[#7b3a41] hover:bg-[#e9ecf2]'
+                    : 'bg-[#fdfbf7] text-[#7b3a41] border border-[#e6d9cc] hover:bg-[#efe6da]'
                 }`}
               >
                 <span>{emoji}</span>
