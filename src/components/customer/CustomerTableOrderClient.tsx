@@ -20,7 +20,8 @@ import {
   Check,
   Phone,
   User,
-  KeyRound
+  KeyRound,
+  MessageCircle
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
@@ -1009,7 +1010,7 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
                 <div className="min-w-0">
                   <h2 className="text-sm font-extrabold leading-tight">Welcome to दोghut</h2>
                   <div className="text-[11px] text-amber-300 font-semibold mt-0.5">
-                    Table {displayTableNumber} • Quick Mobile Check-In
+                    Table {displayTableNumber} • WhatsApp Check-In
                   </div>
                 </div>
               </div>
@@ -1021,7 +1022,7 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
             {otpStep === 'DETAILS' ? (
               <form onSubmit={handleSendOtp} className="p-4 sm:p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
                 <p className="text-xs text-[#5c040e]/75 leading-relaxed">
-                  Enter your name and mobile number to verify your table order and receive bill updates.
+                  Enter your name and WhatsApp number to receive a 4-digit verification OTP and bill updates.
                 </p>
 
                 <div className="space-y-1.5">
@@ -1041,7 +1042,7 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-[#5c040e]/80 block">Mobile Number</label>
+                  <label className="text-[11px] font-bold text-[#5c040e]/80 block">WhatsApp Mobile Number</label>
                   <div className="flex items-center rounded-xl bg-white border border-[#5c040e]/20 focus-within:border-[#5c040e] overflow-hidden min-h-[44px]">
                     <span className="px-3 py-2.5 bg-[#f5f0e8] text-[#5c040e] text-xs font-extrabold border-r border-[#5c040e]/15 shrink-0 flex items-center gap-1">
                       <Phone className="w-3.5 h-3.5" />
@@ -1053,7 +1054,7 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
                       inputMode="numeric"
                       autoComplete="tel-national"
                       maxLength={10}
-                      placeholder="10-digit mobile number"
+                      placeholder="10-digit WhatsApp number"
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                       className="flex-1 min-w-0 px-3 py-2.5 text-sm text-[#5c040e] placeholder-[#5c040e]/40 outline-none bg-transparent tabular-nums"
@@ -1072,15 +1073,19 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
                   disabled={isOtpLoading}
                   className="w-full py-3.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] disabled:opacity-60 text-[#f5f0e8] font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
                 >
-                  <span>{isOtpLoading ? 'Sending OTP...' : 'Send Mobile OTP'}</span>
-                  <ChevronRight className="w-4 h-4" />
+                  <MessageCircle className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <span>{isOtpLoading ? 'Sending on WhatsApp...' : 'Send OTP on WhatsApp'}</span>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
                 </button>
               </form>
             ) : (
               <form onSubmit={handleVerifyOtp} className="p-4 sm:p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-[#5c040e]/80">
-                    OTP sent to <strong className="text-[#5c040e] tabular-nums">+91 {customerPhone}</strong>
+                  <span className="text-[#5c040e]/80 flex items-center gap-1.5 min-w-0">
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span className="truncate">
+                      WhatsApp OTP sent to <strong className="text-[#5c040e] tabular-nums">+91 {customerPhone}</strong>
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -1095,9 +1100,9 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
                 </div>
 
                 {demoOtpHint && (
-                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-900">
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs text-emerald-950">
                     <span>
-                      Your OTP is <strong className="font-extrabold tracking-widest tabular-nums">{demoOtpHint}</strong>
+                      WhatsApp OTP (Demo): <strong className="font-extrabold tracking-widest tabular-nums">{demoOtpHint}</strong>
                     </span>
                     <button
                       type="button"
