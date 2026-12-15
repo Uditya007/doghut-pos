@@ -40,7 +40,7 @@ export interface AppState {
   notification: { title: string; message: string; type: 'info' | 'success' | 'warn' | 'error' } | null;
 }
 
-const STORAGE_KEY = 'RESTROFLOW_SYSTEM_STATE_V3';
+const STORAGE_KEY = 'RESTROFLOW_SYSTEM_STATE_V4';
 
 class Store {
   private state: AppState;
@@ -249,7 +249,16 @@ class Store {
 
   // --- Order & POS Workflows ---
 
-  public saveOrder(order: Order, options?: { isOffline?: boolean; autoTableAssign?: boolean }) {
+  private syncOrderToServer(order: Order) {
+    if (typeof window === 'undefined') return;
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'UPDATE_ORDER', order }),
+    }).catch((err) => console.error('Order server sync error:', err));
+  }
+
+  public saveOrder(order: Order, options?: { isOffline?: boolean; autoTableAssign?: boolean; fromServer?: boolean }) {
     const isNew = !this.state.orders.some((o) => o.id === order.id);
     let updatedOrders = [...this.state.orders];
     let updatedQueue = [...this.state.offlineQueue];
@@ -266,23 +275,50 @@ class Store {
       updatedOrders = updatedOrders.map((o) => (o.id === order.id ? order : o));
     }
 
+    const isClosed =
+      order.status === 'PAID' || order.status === 'COMPLETED' || order.status === 'CANCELLED';
+
     // Update table status if dine-in or table QR order
     let updatedTables = [...this.state.tables];
     if (order.tableId || order.tableNumber) {
       updatedTables = updatedTables.map((tbl) => {
-        if (
+        const isMatch =
           (order.tableId && tbl.id === order.tableId) ||
           (order.tableNumber && tbl.number.toUpperCase() === order.tableNumber.toUpperCase()) ||
-          (order.tableNumber && tbl.number.toUpperCase() === `T${order.tableNumber.toUpperCase()}`)
-        ) {
+          (order.tableNumber && tbl.number.toUpperCase() === `T${order.tableNumber.toUpperCase()}`);
+
+        if (!isMatch) return tbl;
+
+        if (isClosed) {
+          const anotherActive = updatedOrders.find(
+            (o) =>
+              o.id !== order.id &&
+              o.status !== 'PAID' &&
+              o.status !== 'COMPLETED' &&
+              o.status !== 'CANCELLED' &&
+              (o.tableId === tbl.id || o.tableNumber?.replace(/\D/g, '') === tbl.number.replace(/\D/g, ''))
+          );
+          if (anotherActive) {
+            return {
+              ...tbl,
+              status: 'OCCUPIED' as const,
+              currentOrderId: anotherActive.id,
+            };
+          }
           return {
             ...tbl,
-            status: order.status === 'BILLED' ? 'BILL_PRINTED' : 'OCCUPIED',
-            currentOrderId: order.id,
-            occupiedSince: tbl.occupiedSince || new Date().toISOString(),
+            status: 'AVAILABLE' as const,
+            currentOrderId: undefined,
+            occupiedSince: undefined,
           };
         }
-        return tbl;
+
+        return {
+          ...tbl,
+          status: order.status === 'BILLED' ? ('BILL_PRINTED' as const) : ('OCCUPIED' as const),
+          currentOrderId: order.id,
+          occupiedSince: tbl.occupiedSince || new Date().toISOString(),
+        };
       });
     }
 
@@ -301,6 +337,9 @@ class Store {
     );
 
     this.persist();
+    if (!options?.fromServer) {
+      this.syncOrderToServer(order);
+    }
     return order;
   }
 
@@ -528,6 +567,7 @@ class Store {
 
     this.showNotification('Payment Complete', `Order ${order.orderNumber} settled. Inventory deducted.`, 'success');
     this.persist();
+    this.syncOrderToServer(updatedOrder);
     return updatedOrder;
   }
 
@@ -701,6 +741,7 @@ class Store {
     this.logAudit('ORDER_CANCELLED', 'Order', orderId, `Order ${order.orderNumber} removed: ${reason}`);
     this.showNotification('Order Cleared', `Order ${order.orderNumber} removed. Table freed.`, 'warn');
     this.persist();
+    this.syncOrderToServer({ ...order, status: 'CANCELLED', updatedAt: new Date().toISOString() });
   }
 
   // --- Cashier Shifts ---

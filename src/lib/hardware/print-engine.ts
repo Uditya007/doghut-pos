@@ -104,12 +104,24 @@ export function generateThermalInvoiceHTML(order: Order, outlet: Outlet, options
           <span>NET PAYABLE:</span>
           <span>₹${order.finalTotal.toFixed(2)}</span>
         </div>
+        ${order.isPaid ? `
+        <div style="margin-top: 6px; padding: 4px 6px; border: 1px solid #000; font-size: 11px;">
+          <div style="display: flex; justify-content: space-between; font-weight: bold;">
+            <span>STATUS:</span>
+            <span>PAID</span>
+          </div>
+          ${(order.payments || []).map((p) => `
+          <div style="display: flex; justify-content: space-between; font-size: 10px; margin-top: 2px;">
+            <span>Paid via ${p.method.replace('_', ' ')}:</span>
+            <span>₹${p.amount.toFixed(2)}</span>
+          </div>`).join('')}
+        </div>` : ''}
       </div>
 
       <div style="text-align: center; margin-top: 12px; font-size: 10px; border-top: 1px dashed #000; padding-top: 8px;">
         <div>*** THANK YOU FOR DINING WITH US ***</div>
         <div>Please visit again. Thank you.</div>
-        <div style="margin-top: 4px; font-size: 9px; color: #555;">Powered by RestroFlow RMS</div>
+        <div style="margin-top: 4px; font-size: 9px; color: #555;">Powered by दोghut POS</div>
       </div>
     </div>
   `;

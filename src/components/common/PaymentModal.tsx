@@ -38,18 +38,25 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   // Split payment inputs
   const [splitCash, setSplitCash] = useState<string>('');
   const [splitUPI, setSplitUPI] = useState<string>('');
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   if (!isOpen || !order) return null;
 
   const totalPayable = order.finalTotal;
-  const cashGiven = parseFloat(tenderedCash) || 0;
+  const hasCashInput = tenderedCash.trim() !== '';
+  const cashGiven = hasCashInput ? parseFloat(tenderedCash) || 0 : totalPayable;
   const returnChange = Math.max(0, cashGiven - totalPayable);
 
   const handleSettle = () => {
+    setPaymentError(null);
     let payments: PaymentRecord[] = [];
     const timestamp = new Date().toISOString();
 
     if (selectedMethod === 'CASH') {
+      if (hasCashInput && cashGiven < totalPayable) {
+        setPaymentError(`Cash received (₹${cashGiven.toFixed(2)}) is less than bill total (₹${totalPayable.toFixed(2)}).`);
+        return;
+      }
       payments.push({
         id: `pay-${Date.now()}-cash`,
         orderId: order.id,
@@ -82,6 +89,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     } else if (selectedMethod === 'SPLIT') {
       const c = parseFloat(splitCash) || 0;
       const u = parseFloat(splitUPI) || 0;
+      if (c + u + 0.01 < totalPayable) {
+        setPaymentError(`Split amount (₹${(c + u).toFixed(2)}) must cover the full bill (₹${totalPayable.toFixed(2)}).`);
+        return;
+      }
       if (c > 0) {
         payments.push({
           id: `pay-${Date.now()}-split-cash`,
@@ -312,22 +323,28 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               </div>
             )}
           </div>
+
+          {paymentError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+              {paymentError}
+            </div>
+          )}
         </div>
 
         {/* Footer Actions */}
         <div className="p-4 border-t border-[#e6d9cc] bg-[#f5f0e8] flex items-center justify-between">
           <button
             onClick={onClose}
-            className="px-4 py-2.5 rounded-2xl bg-white border border-[#cbd5e1] hover:bg-[#efe6da] text-[#7b3a41] text-xs font-semibold"
+            className="px-4 py-2.5 rounded-2xl bg-white border border-[#cbd5e1] hover:bg-[#efe6da] text-[#7b3a41] text-xs font-semibold cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleSettle}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-[#5c040e] hover:bg-[#d94e08] text-white text-xs font-bold shadow-md transition-colors whitespace-nowrap"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] text-white text-xs font-bold shadow-md transition-colors whitespace-nowrap cursor-pointer"
           >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Complete Payment & Settle Bill</span>
+            <Printer className="w-4 h-4" />
+            <span>Payment Received — Print Bill</span>
           </button>
         </div>
       </div>

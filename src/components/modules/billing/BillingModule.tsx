@@ -63,12 +63,17 @@ export const BillingModule: React.FC = () => {
 
   // Modals & Popups
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [paymentOrder, setPaymentOrder] = useState<Order | null>(null);
+  const [settledOrderForPrint, setSettledOrderForPrint] = useState<Order | null>(null);
+  const [autoPrintOnOpen, setAutoPrintOnOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isScannerModalOpen, setIsScannerModalOpen] = useState(false);
   const [isQRStandeeOpen, setIsQRStandeeOpen] = useState(false);
   const [printType, setPrintType] = useState<'INVOICE' | 'KOT'>('INVOICE');
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [transferTargetTableId, setTransferTargetTableId] = useState<string>('');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [showRunningOrders, setShowRunningOrders] = useState(true);
 
   // Variant/Modifier Picker state
   const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);
@@ -84,9 +89,13 @@ export const BillingModule: React.FC = () => {
   useEffect(() => {
     const handleNewOrder = (e: any) => {
       const ord: Order = e.detail;
-      if (ord && (ord.tableNumber || ord.tableId)) {
-        setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
-        setActiveOrderType('DINE_IN');
+      if (ord) {
+        if (ord.tableNumber || ord.tableId) {
+          setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
+          setActiveOrderType('DINE_IN');
+        }
+        setSelectedOrderId(ord.id);
+        setShowRunningOrders(true);
       }
     };
 
@@ -110,53 +119,60 @@ export const BillingModule: React.FC = () => {
     }
   }, [orders]);
 
-  // Tables that currently have active orders (so the cashier can see only tables that have ordered)
+  // All currently running orders across all tables & types
+  const runningOrders = useMemo(() => {
+    return orders
+      .filter((o) => o.status !== 'PAID' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED')
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [orders]);
+
+  const runningOrdersGrandTotal = useMemo(
+    () => runningOrders.reduce((sum, o) => sum + (o.finalTotal || 0), 0),
+    [runningOrders]
+  );
+
+  // Tables that currently have active orders
   const tablesWithActiveOrders = useMemo(() => {
     return tables.filter((t) => {
-      return orders.some((o) => {
+      return runningOrders.some((o) => {
         const isMatch =
           o.tableId === t.id ||
           (o.tableNumber && o.tableNumber.toUpperCase() === t.number.toUpperCase()) ||
           (o.tableNumber && o.tableNumber.replace(/\D/g, '') === t.number.replace(/\D/g, ''));
-        const isActive = o.status !== 'PAID' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED';
-        return isMatch && isActive;
+        return isMatch;
       });
     });
-  }, [tables, orders]);
+  }, [tables, runningOrders]);
 
-  // Find ONLY the active order placed for the selected table (never combine multiple orders)
+  // Active order for selected table / order type (respects explicit selection from Running Orders)
   const activeOrder = useMemo(() => {
     const tblId = selectedTable?.id;
     const tblNum = selectedTable?.number;
 
-    if (activeOrderType === 'DINE_IN') {
-      const matchingOrders = orders
-        .filter((o) => {
-          const isTableMatch =
-            (tblId && o.tableId === tblId) ||
-            (tblNum && o.tableNumber && o.tableNumber.toUpperCase() === tblNum.toUpperCase()) ||
-            (tblNum && o.tableNumber && o.tableNumber.replace(/\D/g, '') === tblNum.replace(/\D/g, ''));
-          const isActive = o.status !== 'PAID' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED';
-          return isTableMatch && isActive;
-        })
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    if (selectedOrderId) {
+      const explicit = runningOrders.find((o) => o.id === selectedOrderId);
+      if (explicit) {
+        if (activeOrderType !== 'DINE_IN') return explicit;
+        const explicitMatchesTable =
+          (tblId && explicit.tableId === tblId) ||
+          (tblNum && explicit.tableNumber && explicit.tableNumber.replace(/\D/g, '') === tblNum.replace(/\D/g, ''));
+        if (explicitMatchesTable) return explicit;
+      }
+    }
 
-      // Return ONLY the current active order for this table
+    if (activeOrderType === 'DINE_IN') {
+      const matchingOrders = runningOrders.filter(
+        (o) =>
+          (tblId && o.tableId === tblId) ||
+          (tblNum && o.tableNumber && o.tableNumber.toUpperCase() === tblNum.toUpperCase()) ||
+          (tblNum && o.tableNumber && o.tableNumber.replace(/\D/g, '') === tblNum.replace(/\D/g, ''))
+      );
       return matchingOrders[0] || null;
     } else {
-      const matching = orders
-        .filter(
-          (o) =>
-            o.orderType === activeOrderType &&
-            o.status !== 'PAID' &&
-            o.status !== 'COMPLETED' &&
-            o.status !== 'CANCELLED'
-        )
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
+      const matching = runningOrders.filter((o) => o.orderType === activeOrderType);
       return matching[0] || null;
     }
-  }, [orders, selectedTable, activeOrderType]);
+  }, [runningOrders, selectedTable, activeOrderType, selectedOrderId]);
 
   // Draft items if no live order or creating new
   const [draftItems, setDraftItems] = useState<OrderItem[]>([]);
@@ -332,9 +348,9 @@ export const BillingModule: React.FC = () => {
     }
   };
 
-  // Fire KOT to Kitchen
-  const handleFireKOT = () => {
-    if (currentItems.length === 0) return;
+  // Fire KOT to Kitchen and return the saved order
+  const handleFireKOT = (): Order | null => {
+    if (currentItems.length === 0) return null;
 
     if (!activeOrder) {
       const newOrderNum = `ORD-${Date.now().toString().slice(-4)}`;
@@ -371,9 +387,12 @@ export const BillingModule: React.FC = () => {
 
       const saved = restroStore.saveOrder(orderToSave);
       setDraftItems([]);
+      setSelectedOrderId(saved.id);
       restroStore.fireKOT(saved.id);
+      return restroStore.getState().orders.find((o) => o.id === saved.id) || saved;
     } else {
       restroStore.fireKOT(activeOrder.id);
+      return restroStore.getState().orders.find((o) => o.id === activeOrder.id) || activeOrder;
     }
   };
 
@@ -428,9 +447,21 @@ export const BillingModule: React.FC = () => {
               <Search className="w-4 h-4 text-[#8f5b60] absolute right-4 top-3 pointer-events-none" />
             </div>
 
-            <div className="text-xs font-bold text-[#5c040e] whitespace-nowrap">
-              5 items out of stocks
-            </div>
+            {/* Running Orders Summary Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowRunningOrders((prev) => !prev)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                runningOrders.length > 0
+                  ? 'bg-[#5c040e] text-[#f5f0e8] border-[#5c040e] shadow-xs'
+                  : 'bg-[#fdfbf7] border-[#e6d9cc] text-[#7b3a41]'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${runningOrders.length > 0 ? 'bg-emerald-400 animate-pulse' : 'bg-[#8f5b60]'}`} />
+              <span>
+                Running Orders ({runningOrders.length}) • {formatPrice(runningOrdersGrandTotal)}
+              </span>
+            </button>
 
             {/* Test Sound Button to unlock browser audio & verify chime */}
             <button
@@ -442,7 +473,7 @@ export const BillingModule: React.FC = () => {
                 setTimeout(() => setAudioStatus('ready'), 2500);
               }}
               title="Click to test restaurant order bell sound & unlock browser audio"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                 audioStatus === 'tested'
                   ? 'bg-emerald-500 text-white border-emerald-500 shadow-xs scale-105'
                   : 'bg-white border-[#e6d9cc] hover:border-[#5c040e] text-[#7b3a41] hover:text-[#5c040e]'
@@ -547,6 +578,111 @@ export const BillingModule: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {/* All Running Orders Panel */}
+        {showRunningOrders && (
+          <div className="mb-4 p-3.5 rounded-[22px] bg-[#fdfbf7] border border-[#e6d9cc] shadow-xs">
+            <div className="flex items-center justify-between mb-2.5 px-1">
+              <div className="flex items-center gap-2">
+                <span className={`w-2 h-2 rounded-full ${runningOrders.length > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-[#8f5b60]'}`} />
+                <h3 className="text-xs font-extrabold text-[#5c040e] uppercase tracking-wider">
+                  All Running Orders ({runningOrders.length})
+                </h3>
+              </div>
+              <div className="text-xs font-extrabold text-[#5c040e] num">
+                Total Running Bill: {formatPrice(runningOrdersGrandTotal)}
+              </div>
+            </div>
+
+            {runningOrders.length === 0 ? (
+              <div className="py-3 px-4 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc] text-xs text-[#7b3a41] flex items-center justify-between">
+                <span>No running orders right now. Orders placed from customer QR tables or POS will appear here live.</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-48 overflow-y-auto pr-1">
+                {runningOrders.map((ord) => {
+                  const totalQty = ord.items.reduce((sum, it) => sum + (it.quantity || 1), 0);
+                  const isCurrent = activeOrder?.id === ord.id;
+                  const itemsPreview = ord.items.map((it) => `${it.quantity}× ${it.productName}`).join(', ');
+                  return (
+                    <div
+                      key={ord.id}
+                      onClick={() => {
+                        if (ord.tableNumber || ord.tableId) {
+                          setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
+                          setActiveOrderType('DINE_IN');
+                        } else {
+                          setActiveOrderType(ord.orderType === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN');
+                        }
+                        setSelectedOrderId(ord.id);
+                      }}
+                      className={`p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                        isCurrent
+                          ? 'bg-[#f6e8ea] border-[#5c040e] shadow-xs'
+                          : 'bg-[#f5f0e8]/80 border-[#e6d9cc] hover:border-[#5c040e]/50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-extrabold text-[#5c040e]">#{ord.orderNumber}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#5c040e] text-[#f5f0e8] text-[10px] font-bold leading-none">
+                              {ord.tableNumber ? `Table ${ord.tableNumber}` : ord.orderType}
+                            </span>
+                            {ord.orderType === 'QR_ORDER' && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-bold leading-none">
+                                QR
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#7b3a41] truncate mt-0.5">
+                            {ord.customerName || 'Walk-in Guest'}
+                            {ord.customerPhone ? ` • +91 ${ord.customerPhone}` : ''}
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div className="text-sm font-extrabold text-[#5c040e] num leading-tight">
+                            {formatPrice(ord.finalTotal)}
+                          </div>
+                          <div className="text-[10px] font-bold text-[#7b3a41] num">
+                            {totalQty} {totalQty === 1 ? 'item' : 'items'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-[#5c040e]/80 line-clamp-1">
+                        {itemsPreview}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#e6d9cc]">
+                        <span className="text-[10px] font-bold text-[#7b3a41] uppercase">
+                          {ord.status.replace('_', ' ')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (ord.tableNumber || ord.tableId) {
+                              setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
+                              setActiveOrderType('DINE_IN');
+                            }
+                            setSelectedOrderId(ord.id);
+                            setPaymentOrder(ord);
+                            setIsPaymentModalOpen(true);
+                          }}
+                          className="px-2.5 py-1 rounded-full bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] text-[10px] font-bold leading-none cursor-pointer transition-colors"
+                        >
+                          Pay &amp; Print
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -689,7 +825,7 @@ export const BillingModule: React.FC = () => {
                 type="button"
                 onClick={() => setIsQRStandeeOpen(true)}
                 title="Generate Customer Table QR Standee & Open Site"
-                className="w-10 h-10 rounded-2xl bg-[#f6e8ea] hover:bg-[#ffe7d6] text-[#5c040e] border border-[#dcb7bc] flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
+                className="w-10 h-10 rounded-2xl bg-[#f6e8ea] hover:bg-[#ebd6d9] text-[#5c040e] border border-[#dcb7bc] flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
               >
                 <QrCode className="w-5 h-5 group-hover:scale-110 transition-transform" />
               </button>
@@ -699,12 +835,25 @@ export const BillingModule: React.FC = () => {
                 type="button"
                 onClick={() => setIsScannerModalOpen(true)}
                 title="Scan Table QR Code or Barcode to Order"
-                className="w-10 h-10 rounded-2xl bg-[#5c040e] hover:bg-[#2c364c] text-white flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
+                className="w-10 h-10 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] flex items-center justify-center shadow-xs transition-transform active:scale-95 cursor-pointer group"
               >
-                <Scan className="w-5 h-5 group-hover:scale-110 transition-transform text-[#5c040e]" />
+                <Scan className="w-5 h-5 group-hover:scale-110 transition-transform text-[#f5f0e8]" />
               </button>
             </div>
           </div>
+
+          {activeOrder && (activeOrder.customerName || activeOrder.customerPhone) && (
+            <div className="mb-3 px-3 py-2 rounded-xl bg-[#f5f0e8] border border-[#e6d9cc] flex items-center justify-between text-[11px]">
+              <span className="font-bold text-[#5c040e] truncate">
+                Guest: {activeOrder.customerName || 'Table Guest'}
+              </span>
+              {activeOrder.customerPhone && (
+                <span className="text-[#7b3a41] font-semibold num shrink-0">
+                  +91 {activeOrder.customerPhone}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Dine In / Take Away Segmented Pills */}
           <div className="grid grid-cols-2 gap-2 p-1 bg-[#f5f0e8] rounded-full">
@@ -743,7 +892,7 @@ export const BillingModule: React.FC = () => {
             </div>
           ) : (
             currentItems.map((item, idx) => {
-              const itemImg = products.find((p) => p.id === item.productId)?.imageUrl || 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=100';
+              const itemImg = products.find((p) => p.id === item.productId)?.imageUrl || 'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=100';
 
               return (
                 <div key={`${item.id}-${idx}`} className="flex items-center justify-between gap-3 group">
@@ -817,35 +966,66 @@ export const BillingModule: React.FC = () => {
         </div>
 
         {/* Bottom Financial Summary: Items, Tax, Total */}
-        <div className="p-6 border-t border-[#efe6da] bg-white space-y-2">
+        <div className="p-6 border-t border-[#efe6da] bg-[#fdfbf7] space-y-2">
           <div className="flex justify-between text-xs text-[#7b3a41]">
-            <span>Items({currentItems.reduce((acc, it) => acc + it.quantity, 0)})</span>
+            <span>Items ({currentItems.reduce((acc, it) => acc + it.quantity, 0)})</span>
             <span className="font-semibold text-[#5c040e] num">{formatPrice(financials.subtotal)}</span>
           </div>
 
           <div className="flex justify-between text-xs text-[#7b3a41]">
-            <span>Tax (10%)</span>
+            <span>GST (CGST + SGST)</span>
             <span className="font-semibold text-[#5c040e] num">{formatPrice(financials.totalTax)}</span>
           </div>
 
-          <div className="flex justify-between text-base font-bold text-[#5c040e] pt-1">
+          {financials.serviceCharge > 0 && (
+            <div className="flex justify-between text-xs text-[#7b3a41]">
+              <span>Service Charge</span>
+              <span className="font-semibold text-[#5c040e] num">{formatPrice(financials.serviceCharge)}</span>
+            </div>
+          )}
+
+          {financials.roundOff !== 0 && (
+            <div className="flex justify-between text-xs text-[#7b3a41]">
+              <span>Round Off</span>
+              <span className="font-semibold text-[#5c040e] num">{formatPrice(financials.roundOff)}</span>
+            </div>
+          )}
+
+          <div className="flex justify-between text-base font-bold text-[#5c040e] pt-1 border-t border-[#efe6da]">
             <span>Total</span>
             <span className="text-lg text-[#5c040e] num font-extrabold">{formatPrice(financials.finalTotal)}</span>
           </div>
 
-          {/* Action Button: Full-width Orange "Print Bills" Button */}
-          <div className="pt-3">
+          {/* Action Buttons */}
+          <div className="pt-3 flex gap-2">
             <button
+              type="button"
               onClick={() => {
-                if (!activeOrder && currentItems.length > 0) {
-                  handleFireKOT();
-                }
-                setIsPaymentModalOpen(true);
+                handleFireKOT();
               }}
               disabled={currentItems.length === 0}
-              className="w-full py-4 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] disabled:opacity-40 text-white font-bold text-xs shadow-sm transition-colors text-center cursor-pointer"
+              className="px-4 py-3.5 rounded-2xl bg-[#f5f0e8] hover:bg-[#efe6da] border border-[#e6d9cc] disabled:opacity-40 text-[#5c040e] font-bold text-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
             >
-              Print Bills
+              <ChefHat className="w-4 h-4" />
+              <span>KOT</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                let targetOrder: Order | null = activeOrder;
+                if (!targetOrder && currentItems.length > 0) {
+                  targetOrder = handleFireKOT();
+                }
+                if (targetOrder) {
+                  setPaymentOrder(targetOrder);
+                  setIsPaymentModalOpen(true);
+                }
+              }}
+              disabled={currentItems.length === 0}
+              className="flex-1 py-3.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] disabled:opacity-40 text-white font-bold text-xs shadow-sm transition-colors text-center cursor-pointer flex items-center justify-center gap-2"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Payment Received &amp; Print Bill</span>
             </button>
           </div>
         </div>
@@ -962,13 +1142,21 @@ export const BillingModule: React.FC = () => {
       )}
 
       {/* Payment Settlement Modal */}
-      {activeOrder && (
+      {(paymentOrder || activeOrder) && (
         <PaymentModal
           isOpen={isPaymentModalOpen}
-          onClose={() => setIsPaymentModalOpen(false)}
-          order={activeOrder}
-          onPaymentSuccess={() => {
+          onClose={() => {
+            setIsPaymentModalOpen(false);
+            setPaymentOrder(null);
+          }}
+          order={paymentOrder || activeOrder}
+          onPaymentSuccess={(settledOrder) => {
             setDraftItems([]);
+            setPaymentOrder(null);
+            setSelectedOrderId(null);
+            setSettledOrderForPrint(settledOrder);
+            setPrintType('INVOICE');
+            setAutoPrintOnOpen(true);
             setIsPrintModalOpen(true);
           }}
         />
@@ -977,9 +1165,14 @@ export const BillingModule: React.FC = () => {
       {/* Print Preview Modal */}
       <PrintPreviewModal
         isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
-        order={activeOrder || undefined}
+        onClose={() => {
+          setIsPrintModalOpen(false);
+          setAutoPrintOnOpen(false);
+          setSettledOrderForPrint(null);
+        }}
+        order={settledOrderForPrint || activeOrder || undefined}
         type={printType}
+        autoPrint={autoPrintOnOpen}
       />
 
       {/* Table & Barcode Optical Scanner Modal */}

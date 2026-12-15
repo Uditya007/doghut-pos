@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { X, Printer, FileText, Check } from 'lucide-react';
 import { Order, KOT } from '@/types';
 import { useRestroStore } from '@/lib/db/useRestroStore';
@@ -12,6 +12,7 @@ interface PrintPreviewModalProps {
   order?: Order;
   kot?: KOT;
   type: 'INVOICE' | 'KOT';
+  autoPrint?: boolean;
 }
 
 export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
@@ -20,25 +21,16 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   order,
   kot,
   type,
+  autoPrint = false,
 }) => {
   const { outlets, currentOutletId } = useRestroStore();
   const [paperWidth, setPaperWidth] = useState<'80mm' | '58mm'>('80mm');
+  const [printStatus, setPrintStatus] = useState<string | null>(null);
+  const autoPrintedOrderRef = useRef<string | null>(null);
   const currentOutlet = outlets.find((o) => o.id === currentOutletId) || outlets[0];
 
-  if (!isOpen || (!order && !kot)) return null;
-
-  const handlePrint = () => {
-    const printWindow = window.open('', '_blank', 'width=400,height=600');
-    if (!printWindow) return;
-
-    const contentHtml =
-      type === 'INVOICE' && order
-        ? generateThermalInvoiceHTML(order, currentOutlet, { width: paperWidth, showGST: true })
-        : kot
-        ? generateKOTPrintHTML(kot, currentOutlet.name)
-        : '';
-
-    printWindow.document.write(`
+  const buildPrintableDocument = useCallback(
+    (contentHtml: string) => `
       <!DOCTYPE html>
       <html>
         <head>
@@ -55,13 +47,92 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             }
           </style>
         </head>
-        <body onload="window.print(); window.close();">
+        <body>
           ${contentHtml}
         </body>
       </html>
-    `);
-    printWindow.document.close();
-  };
+    `,
+    [paperWidth, type]
+  );
+
+  const handlePrint = useCallback(() => {
+    const contentHtml =
+      type === 'INVOICE' && order
+        ? generateThermalInvoiceHTML(order, currentOutlet, { width: paperWidth, showGST: true })
+        : kot
+        ? generateKOTPrintHTML(kot, currentOutlet.name)
+        : '';
+
+    if (!contentHtml) return;
+    const fullDoc = buildPrintableDocument(contentHtml);
+
+    // Prefer hidden iframe so browser popup blockers don't block POS thermal printing
+    try {
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      document.body.appendChild(iframe);
+
+      const frameDoc = iframe.contentWindow?.document;
+      if (frameDoc && iframe.contentWindow) {
+        frameDoc.open();
+        frameDoc.write(fullDoc);
+        frameDoc.close();
+        setTimeout(() => {
+          try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+            setPrintStatus('Sent to POS printer dialog');
+          } catch {
+            // Fallback to popup window
+            const printWindow = window.open('', '_blank', 'width=420,height=640');
+            if (printWindow) {
+              printWindow.document.write(fullDoc);
+              printWindow.document.close();
+              printWindow.focus();
+              printWindow.print();
+            }
+          } finally {
+            setTimeout(() => {
+              if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            }, 1500);
+          }
+        }, 120);
+        return;
+      }
+    } catch {}
+
+    const printWindow = window.open('', '_blank', 'width=420,height=640');
+    if (printWindow) {
+      printWindow.document.write(fullDoc);
+      printWindow.document.close();
+      printWindow.focus();
+      printWindow.print();
+      setPrintStatus('Sent to POS printer dialog');
+    }
+  }, [buildPrintableDocument, currentOutlet, kot, order, paperWidth, type]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      autoPrintedOrderRef.current = null;
+      setPrintStatus(null);
+      return;
+    }
+    const targetId = order?.id || kot?.id || null;
+    if (autoPrint && targetId && autoPrintedOrderRef.current !== targetId) {
+      autoPrintedOrderRef.current = targetId;
+      const t = setTimeout(() => {
+        handlePrint();
+      }, 250);
+      return () => clearTimeout(t);
+    }
+  }, [autoPrint, handlePrint, isOpen, kot?.id, order?.id]);
+
+  if (!isOpen || (!order && !kot)) return null;
 
   const previewHtml =
     type === 'INVOICE' && order
@@ -120,23 +191,32 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-[#e6d9cc] bg-white flex items-center justify-between">
+        <div className="p-4 border-t border-[#e6d9cc] bg-white flex items-center justify-between gap-2">
           <div className="text-xs text-[#7b3a41]">
-            Port: <span className="font-mono text-emerald-600 font-bold">USB001 (Thermal ESC/POS)</span>
+            {printStatus ? (
+              <span className="text-emerald-700 font-bold flex items-center gap-1">
+                <Check className="w-3.5 h-3.5" />
+                <span>{printStatus}</span>
+              </span>
+            ) : (
+              <>
+                Port: <span className="font-mono text-emerald-600 font-bold">POS Thermal ESC/POS</span>
+              </>
+            )}
           </div>
           <div className="flex gap-2">
             <button
               onClick={onClose}
-              className="px-3.5 py-2 rounded-2xl bg-white border border-[#cbd5e1] hover:bg-[#efe6da] text-[#7b3a41] text-xs font-semibold"
+              className="px-3.5 py-2 rounded-2xl bg-white border border-[#cbd5e1] hover:bg-[#efe6da] text-[#7b3a41] text-xs font-semibold cursor-pointer"
             >
               Dismiss
             </button>
             <button
               onClick={handlePrint}
-              className="flex items-center gap-2 px-5 py-2 rounded-2xl bg-[#5c040e] hover:bg-[#d94e08] text-white text-xs font-bold shadow-md transition-colors"
+              className="flex items-center gap-2 px-5 py-2 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] text-white text-xs font-bold shadow-md transition-colors cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print to Hardware</span>
+              <span>Print Bill</span>
             </button>
           </div>
         </div>

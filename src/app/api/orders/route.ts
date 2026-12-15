@@ -177,6 +177,73 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true }, { headers: corsHeaders });
     }
 
+    if (body.action === 'UPDATE_ORDER' && body.order) {
+      const incomingOrder: Order = body.order;
+
+      const existingIdx = data.orders.findIndex((o) => o.id === incomingOrder.id);
+      if (existingIdx > -1) {
+        data.orders[existingIdx] = incomingOrder;
+      } else {
+        data.orders.unshift(incomingOrder);
+      }
+
+      const isClosed =
+        incomingOrder.status === 'PAID' ||
+        incomingOrder.status === 'COMPLETED' ||
+        incomingOrder.status === 'CANCELLED';
+
+      const targetTableNumber = incomingOrder.tableNumber?.trim().toUpperCase();
+      const targetTableDigits = incomingOrder.tableNumber?.replace(/\D/g, '');
+
+      data.tables = data.tables.map((tbl) => {
+        const tblDigits = tbl.number.replace(/\D/g, '');
+        const isMatch =
+          tbl.id === incomingOrder.tableId ||
+          (targetTableNumber && tbl.number.toUpperCase() === targetTableNumber) ||
+          (targetTableNumber && `T${tblDigits}` === targetTableNumber) ||
+          (targetTableDigits && tblDigits === targetTableDigits);
+
+        if (!isMatch) return tbl;
+
+        if (isClosed) {
+          const anotherActiveOrder = data.orders.find(
+            (o) =>
+              o.id !== incomingOrder.id &&
+              o.status !== 'PAID' &&
+              o.status !== 'COMPLETED' &&
+              o.status !== 'CANCELLED' &&
+              (o.tableId === tbl.id || o.tableNumber?.replace(/\D/g, '') === tblDigits)
+          );
+          if (anotherActiveOrder) {
+            return {
+              ...tbl,
+              status: 'OCCUPIED' as const,
+              currentOrderId: anotherActiveOrder.id,
+            };
+          }
+          return {
+            ...tbl,
+            status: 'AVAILABLE' as const,
+            currentOrderId: undefined,
+            occupiedSince: undefined,
+          };
+        }
+
+        return {
+          ...tbl,
+          status: incomingOrder.status === 'BILLED' ? ('BILL_PRINTED' as const) : ('OCCUPIED' as const),
+          currentOrderId: incomingOrder.id,
+          occupiedSince: tbl.occupiedSince || new Date().toISOString(),
+        };
+      });
+
+      data.lastUpdated = new Date().toISOString();
+      await saveServerData(data);
+      await upsertOrderToSupabase(incomingOrder);
+
+      return NextResponse.json({ success: true, order: incomingOrder }, { headers: corsHeaders });
+    }
+
     if (body.action === 'SYNC_FROM_POS') {
       if (body.orders) data.orders = body.orders;
       if (body.tables) data.tables = body.tables;

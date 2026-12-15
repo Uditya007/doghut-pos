@@ -55,25 +55,38 @@ export default function RestroFlowMain() {
 
         if (isCancelled) return;
 
-        // 1. Sync any new orders from customer mobile phones
+        // 1. Sync any new or updated orders from customer mobile phones / other POS terminals
         if (data.orders && Array.isArray(data.orders)) {
           const currentStoreOrders = restroStore.getState().orders;
-          const currentIds = new Set(currentStoreOrders.map((o) => o.id));
+          const currentById = new Map(currentStoreOrders.map((o) => [o.id, o]));
 
-          const brandNewOrders = data.orders.filter((serverOrd: Order) => !currentIds.has(serverOrd.id));
+          const brandNewActiveOrders: Order[] = data.orders.filter((serverOrd: Order) => {
+            const isActive =
+              serverOrd.status !== 'PAID' &&
+              serverOrd.status !== 'COMPLETED' &&
+              serverOrd.status !== 'CANCELLED';
+            return !currentById.has(serverOrd.id) && isActive;
+          });
 
-          if (brandNewOrders.length > 0) {
-            brandNewOrders.forEach((newOrder: Order) => {
-              // Supercede mock orders for this table
-              const ordersList = restroStore.getState().orders;
-              ordersList.forEach((o) => {
-                if (o.id === 'ord-907653') {
-                  o.status = 'COMPLETED';
-                }
-              });
+          // Reconcile status updates for existing orders (e.g., paid/cancelled from another device)
+          data.orders.forEach((serverOrd: Order) => {
+            const existing = currentById.get(serverOrd.id);
+            if (
+              existing &&
+              (existing.status !== serverOrd.status ||
+                existing.isPaid !== serverOrd.isPaid ||
+                existing.updatedAt !== serverOrd.updatedAt)
+            ) {
+              restroStore.saveOrder(serverOrd, { fromServer: true });
+            }
+          });
 
-              restroStore.saveOrder(newOrder);
-              restroStore.fireKOT(newOrder.id);
+          if (brandNewActiveOrders.length > 0) {
+            brandNewActiveOrders.forEach((newOrder: Order) => {
+              restroStore.saveOrder(newOrder, { fromServer: true });
+              if (!newOrder.kots || newOrder.kots.length === 0) {
+                restroStore.fireKOT(newOrder.id);
+              }
 
               // Notify active BillingModule to automatically view this table and order
               if (typeof window !== 'undefined') {
@@ -81,16 +94,26 @@ export default function RestroFlowMain() {
               }
             });
 
-            // Play the restaurant service bell audio chime on the POS laptop!
+            // Play the restaurant service bell audio chime on the POS terminal
             playOrderBellSound();
 
-            const first = brandNewOrders[0];
+            const first = brandNewActiveOrders[0];
             const tNum = first.tableNumber || '1';
+            const totalItemsCount = first.items.reduce((sum, it) => sum + (it.quantity || 1), 0);
+            const guestLabel = first.customerName ? `${first.customerName} • ` : '';
             restroStore.showNotification(
               `🔔 New Live Order: Table ${tNum}`,
-              `Customer placed Order #${first.orderNumber} (${first.items.length} items • ₹${first.finalTotal.toFixed(2)}) via mobile QR!`,
+              `${guestLabel}Order #${first.orderNumber} (${totalItemsCount} items • ₹${first.finalTotal.toFixed(2)})`,
               'success'
             );
+
+            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+              try {
+                new Notification(`दोghut POS — New Order (Table ${tNum})`, {
+                  body: `${guestLabel}${totalItemsCount} items • ₹${first.finalTotal.toFixed(2)}`,
+                });
+              } catch {}
+            }
           }
         }
 
@@ -99,10 +122,14 @@ export default function RestroFlowMain() {
           const localTables = restroStore.getState().tables;
           data.tables.forEach((srvTable: Table) => {
             const loc = localTables.find((lt) => lt.id === srvTable.id || lt.number === srvTable.number);
-            if (loc && srvTable.currentOrderId && loc.currentOrderId !== srvTable.currentOrderId) {
+            if (
+              loc &&
+              (loc.status !== srvTable.status || loc.currentOrderId !== srvTable.currentOrderId)
+            ) {
               restroStore.updateTable(loc.id, {
                 status: srvTable.status,
                 currentOrderId: srvTable.currentOrderId,
+                occupiedSince: srvTable.occupiedSince,
               });
             }
           });

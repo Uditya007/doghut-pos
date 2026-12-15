@@ -134,8 +134,20 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
   const [selectedModifiers, setSelectedModifiers] = useState<Array<{ groupId: string; optionId: string; name: string; price: number }>>([]);
   const [itemNote, setItemNote] = useState('');
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const [orderSubmitError, setOrderSubmitError] = useState<string | null>(null);
   const [callWaiterSent, setCallWaiterSent] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const cartFinancials = useMemo(
+    () =>
+      calculateOrderFinancials({
+        items: cart,
+        outlet: currentOutlet,
+        orderType: 'DINE_IN',
+      }),
+    [cart, currentOutlet]
+  );
 
   const availableCategories = useMemo(
     () => categories.filter((c) => products.some((p) => p.categoryId === c.id && p.isAvailable)),
@@ -404,23 +416,21 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
     } catch {}
   };
 
-  const handlePlaceOrder = () => {
-    if (cart.length === 0) return;
+  const handlePlaceOrder = async () => {
+    if (cart.length === 0 || isSubmittingOrder) return;
 
     if (!isGuestVerified || !customerName.trim() || !/^\d{10}$/.test(customerPhone)) {
       setIsCartOpen(false);
       setOtpStep('DETAILS');
-      setOtpError('Please verify your name and mobile OTP before placing the order.');
+      setOtpError('Please verify your name and WhatsApp OTP before placing the order.');
       setIsCheckInOpen(true);
       return;
     }
 
-    const financials = calculateOrderFinancials({
-      items: cart,
-      outlet: currentOutlet,
-      orderType: 'DINE_IN',
-    });
+    setOrderSubmitError(null);
+    setIsSubmittingOrder(true);
 
+    const financials = cartFinancials;
     const newOrderNumber = `QR-${Date.now().toString().slice(-4)}`;
 
     const newOrder: Order = {
@@ -431,8 +441,8 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
       status: 'PLACED',
       tableId: currentTable.id,
       tableNumber: currentTable.number,
-      customerName: customerName || `Table ${currentTable.number} Guest`,
-      customerPhone: customerPhone || undefined,
+      customerName: customerName.trim(),
+      customerPhone,
       items: cart,
       subtotal: financials.subtotal,
       itemDiscountTotal: 0,
@@ -455,20 +465,36 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
       syncedWithServer: true,
     };
 
-    // Save into local reactive store
-    const saved = restroStore.saveOrder(newOrder);
-    restroStore.fireKOT(saved.id);
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'PLACE_ORDER', order: newOrder }),
+      });
 
-    // Transmit directly to server API so POS laptop picks it up immediately
-    fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'PLACE_ORDER', order: newOrder }),
-    }).catch((err) => console.error('Order transmission to server error:', err));
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || 'Could not reach POS server.');
+      }
 
-    setPlacedOrder(saved);
-    setCart([]);
-    setIsCartOpen(false);
+      // Save into local reactive store so same-device POS tab also updates immediately
+      restroStore.saveOrder(newOrder, { fromServer: true });
+      const kot = restroStore.fireKOT(newOrder.id);
+      const updatedWithKot: Order = {
+        ...newOrder,
+        status: 'KITCHEN_PREPARING',
+        kots: [kot],
+        updatedAt: new Date().toISOString(),
+      };
+
+      setPlacedOrder(updatedWithKot);
+      setCart([]);
+      setIsCartOpen(false);
+    } catch (err: any) {
+      setOrderSubmitError(err?.message || 'Failed to send order to POS. Please try again.');
+    } finally {
+      setIsSubmittingOrder(false);
+    }
   };
 
   if (!isMounted) {
@@ -878,28 +904,47 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
               <div className="p-3.5 rounded-2xl bg-[#f5f0e8] border border-[#5c040e]/15 space-y-1.5 text-xs tabular-nums">
                 <div className="flex items-center justify-between text-[#5c040e]/75">
                   <span>Subtotal</span>
-                  <span>₹{cartSubtotal.toFixed(2)}</span>
+                  <span>₹{cartFinancials.subtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex items-center justify-between text-[#5c040e]/75">
-                  <span>GST (5%)</span>
-                  <span>₹{(cartSubtotal * 0.05).toFixed(2)}</span>
+                  <span>GST (CGST + SGST)</span>
+                  <span>₹{cartFinancials.totalTax.toFixed(2)}</span>
                 </div>
+                {cartFinancials.serviceCharge > 0 && (
+                  <div className="flex items-center justify-between text-[#5c040e]/75">
+                    <span>Service Charge</span>
+                    <span>₹{cartFinancials.serviceCharge.toFixed(2)}</span>
+                  </div>
+                )}
+                {cartFinancials.roundOff !== 0 && (
+                  <div className="flex items-center justify-between text-[#5c040e]/75">
+                    <span>Round Off</span>
+                    <span>₹{cartFinancials.roundOff.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between font-extrabold text-sm text-[#5c040e] pt-1.5 border-t border-[#5c040e]/15">
                   <span>Total Payable</span>
-                  <span>₹{Math.round(cartSubtotal * 1.05)}</span>
+                  <span>₹{cartFinancials.finalTotal.toFixed(2)}</span>
                 </div>
               </div>
+
+              {orderSubmitError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                  {orderSubmitError}
+                </div>
+              )}
             </div>
 
             {/* Place Order Button */}
             <div className="p-4 border-t border-[#5c040e]/10 bg-[#fdfbf7] shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <button
                 type="button"
+                disabled={isSubmittingOrder}
                 onClick={handlePlaceOrder}
-                className="w-full py-3.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-transform active:scale-98 touch-manipulation cursor-pointer"
+                className="w-full py-3.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] disabled:opacity-60 text-[#f5f0e8] font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-transform active:scale-98 touch-manipulation cursor-pointer"
               >
                 <ChefHat className="w-4 h-4 shrink-0" />
-                <span>Send Order to Kitchen & POS</span>
+                <span>{isSubmittingOrder ? 'Sending to POS...' : 'Send Order to Kitchen & POS'}</span>
               </button>
               <div className="text-[10px] text-center text-[#5c040e]/60 mt-2">
                 Pay at counter or with waiter after your meal
