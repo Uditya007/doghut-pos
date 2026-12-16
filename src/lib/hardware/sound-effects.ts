@@ -2,6 +2,7 @@
 
 let globalAudioCtx: AudioContext | null = null;
 let isAudioUnlocked = false;
+let isDomPrimed = false;
 let sharedBellAudio: HTMLAudioElement | null = null;
 
 function getAudioContext(): AudioContext | null {
@@ -9,22 +10,23 @@ function getAudioContext(): AudioContext | null {
 
   try {
     if (!globalAudioCtx) {
-      const AudioCtxClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtxClass =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtxClass) {
         globalAudioCtx = new AudioCtxClass();
       }
     }
-
-    if (globalAudioCtx && globalAudioCtx.state === 'suspended') {
-      globalAudioCtx.resume().then(() => {
-        isAudioUnlocked = true;
-      }).catch(() => {});
-    }
-
     return globalAudioCtx;
   } catch {
     return null;
   }
+}
+
+export function getAudioState(): 'running' | 'suspended' | 'unavailable' {
+  const ctx = getAudioContext();
+  if (!ctx) return 'unavailable';
+  return ctx.state === 'running' ? 'running' : 'suspended';
 }
 
 function writeString(view: DataView, offset: number, str: string) {
@@ -58,7 +60,6 @@ function createHardKitchenBellWavDataUri(): string {
   writeString(view, 36, 'data');
   view.setUint32(40, numSamples * 2, true);
 
-  // Three hard hits: t = 0.00s, 0.28s, 0.56s (ascending urgent pitch on 3rd strike)
   const strikes = [
     { start: 0.0, f1: 1480, f2: 2217.46, f3: 2960 },
     { start: 0.28, f1: 1480, f2: 2217.46, f3: 2960 },
@@ -73,7 +74,6 @@ function createHardKitchenBellWavDataUri(): string {
       if (t >= strike.start) {
         const dt = t - strike.start;
         const env = Math.exp(-3.2 * dt);
-        // Sharp metallic attack transient + punchy odd-harmonic square edge + bright bell partials
         const sqEdge = Math.sign(Math.sin(2 * Math.PI * strike.f1 * dt)) * 0.45;
         const tone1 = Math.sin(2 * Math.PI * strike.f1 * dt) * 0.85;
         const tone2 = Math.sin(2 * Math.PI * strike.f2 * dt) * 0.75;
@@ -83,7 +83,6 @@ function createHardKitchenBellWavDataUri(): string {
       }
     }
 
-    // Soft-saturated loud limiting so POS/tablet speakers play near full RMS without harsh wrap
     const boosted = Math.tanh(mixed * 1.6) * 0.96;
     const intSample = Math.max(-1, Math.min(1, boosted)) * 0x7fff;
     view.setInt16(44 + i * 2, intSample, true);
@@ -109,8 +108,8 @@ function createHardWaiterAlertWavDataUri(): string {
   writeString(view, 8, 'WAVE');
   writeString(view, 12, 'fmt ');
   view.setUint32(16, 16, true);
-  writeString(view, 36, 'data');
   view.setUint16(20, 1, true);
+  writeString(view, 36, 'data');
   view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, sampleRate * 2, true);
@@ -158,74 +157,78 @@ function getSharedBellAudio(): HTMLAudioElement | null {
   return sharedBellAudio;
 }
 
+/**
+ * Unlocks Web Audio & HTML5 Audio cleanly on user gesture WITHOUT pausing active playback.
+ */
 export function unlockAudio(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().then(() => {
-        isAudioUnlocked = true;
-      }).catch(() => {});
-    }
-
-    const audio = getSharedBellAudio();
-    if (audio) {
-      audio.volume = 1.0;
-      const p = audio.play();
-      if (p !== undefined) {
-        p.then(() => {
-          audio.pause();
-          audio.currentTime = 0;
+    if (ctx) {
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(() => {
           isAudioUnlocked = true;
         }).catch(() => {});
+      } else {
+        isAudioUnlocked = true;
+      }
+
+      // Play a silent 1-sample buffer to unlock iOS/Chrome WebAudio cleanly
+      try {
+        const silentBuf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {}
+    }
+
+    // Prime HTML5 audio only once on initial gesture (never pause active bells!)
+    if (!isDomPrimed) {
+      const audio = getSharedBellAudio();
+      if (audio && audio.paused) {
+        audio.volume = 0.01;
+        const p = audio.play();
+        if (p !== undefined) {
+          p.then(() => {
+            if (!isDomPrimed) {
+              audio.pause();
+              audio.currentTime = 0;
+              audio.volume = 1.0;
+              isDomPrimed = true;
+            }
+          }).catch(() => {});
+        }
       }
     }
-    isAudioUnlocked = true;
-    return true;
+
+    return getAudioState() === 'running';
   } catch {
     return false;
   }
 }
 
-// Global auto-unlock listeners on first user gesture anywhere
+// Keep trying to unlock on user gestures until AudioContext is actively running
 if (typeof window !== 'undefined') {
-  const unlockEvents = ['click', 'touchstart', 'keydown', 'pointerdown', 'mousedown'];
+  const unlockEvents = ['click', 'touchstart', 'keydown', 'pointerdown'];
   const unlockHandler = () => {
     unlockAudio();
-    unlockEvents.forEach((evt) => window.removeEventListener(evt, unlockHandler));
+    if (getAudioState() === 'running') {
+      unlockEvents.forEach((evt) => window.removeEventListener(evt, unlockHandler));
+    }
   };
 
   unlockEvents.forEach((evt) => {
-    window.addEventListener(evt, unlockHandler, { once: true, passive: true });
+    window.addEventListener(evt, unlockHandler, { passive: true });
   });
 }
 
-export function playOrderBellSound() {
-  if (typeof window === 'undefined') return;
-
-  unlockAudio();
-
-  // 1. Play loud multi-strike WAV via persistent pre-armed DOM audio tag
+async function playWebAudioMultiStrike(ctx: AudioContext) {
   try {
-    const domAudio = getSharedBellAudio();
-    if (domAudio) {
-      domAudio.currentTime = 0;
-      domAudio.volume = 1.0;
-      const p = domAudio.play();
-      if (p !== undefined) {
-        p.catch(() => {});
-      }
-    }
-  } catch {}
-
-  // 2. Layered Web Audio API Hard Metallic Strike through DynamicsCompressor for maximum speaker punch
-  try {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-
     if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+      await ctx.resume();
     }
+    if (ctx.state !== 'running') return;
 
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.setValueAtTime(-14, ctx.currentTime);
@@ -249,7 +252,6 @@ export function playOrderBellSound() {
     for (const strike of strikes) {
       const t0 = now + strike.offset;
 
-      // Hard sawtooth/square metallic edge
       const oscHard = ctx.createOscillator();
       const gainHard = ctx.createGain();
       oscHard.type = 'sawtooth';
@@ -261,7 +263,6 @@ export function playOrderBellSound() {
       oscHard.start(t0);
       oscHard.stop(t0 + 0.36);
 
-      // Piercing upper bell partial
       const oscBell = ctx.createOscillator();
       const gainBell = ctx.createGain();
       oscBell.type = 'triangle';
@@ -276,10 +277,26 @@ export function playOrderBellSound() {
   } catch {}
 }
 
-export function playWaiterCallSound() {
+export function playOrderBellSound() {
   if (typeof window === 'undefined') return;
 
-  unlockAudio();
+  // 1. Fresh standalone HTML5 Audio instance so unlockAudio never pauses it mid-chime
+  try {
+    const uri = bellDataUri || createHardKitchenBellWavDataUri();
+    const audio = new Audio(uri);
+    audio.volume = 1.0;
+    audio.play().catch(() => {});
+  } catch {}
+
+  // 2. Web Audio API hard multi-strike bell (awaits resume cleanly before scheduling)
+  const ctx = getAudioContext();
+  if (ctx) {
+    void playWebAudioMultiStrike(ctx);
+  }
+}
+
+export function playWaiterCallSound() {
+  if (typeof window === 'undefined') return;
 
   try {
     const audio = new Audio(alertDataUri || createHardWaiterAlertWavDataUri());
@@ -287,30 +304,34 @@ export function playWaiterCallSound() {
     audio.play().catch(() => {});
   } catch {}
 
-  try {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
+  const ctx = getAudioContext();
+  if (ctx) {
+    void (async () => {
+      try {
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+        if (ctx.state !== 'running') return;
 
-    const now = ctx.currentTime;
-    [1567.98, 2349.32].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const startTime = now + idx * 0.16;
+        const now = ctx.currentTime;
+        [1567.98, 2349.32].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const startTime = now + idx * 0.16;
 
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, startTime);
-      gain.gain.setValueAtTime(0.95, startTime);
-      gain.gain.exponentialRampToValueAtTime(0.005, startTime + 0.45);
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, startTime);
+          gain.gain.setValueAtTime(0.95, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.005, startTime + 0.45);
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(startTime);
-      osc.stop(startTime + 0.46);
-    });
-  } catch {}
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(startTime);
+          osc.stop(startTime + 0.46);
+        });
+      } catch {}
+    })();
+  }
 }
 
 export { isAudioUnlocked };

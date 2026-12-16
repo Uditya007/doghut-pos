@@ -17,7 +17,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { Order } from '@/types';
-import { playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
+import { getAudioState, playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
 import { normalizeTableNumber } from '@/lib/table-utils';
 
 type KitchenTab = 'ACTIVE' | 'READY';
@@ -28,7 +28,8 @@ export default function KitchenPortalClient() {
   const [stationFilter, setStationFilter] = useState<string>('ALL');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
-  const [newOrderAlert, setNewOrderAlert] = useState<Order | null>(null);
+  const [audioState, setAudioState] = useState<'running' | 'suspended' | 'unavailable'>('suspended');
+  const [recentAlerts, setRecentAlerts] = useState<Order[]>([]);
   const [isSyncing, setIsSyncing] = useState<boolean>(true);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
@@ -37,27 +38,84 @@ export default function KitchenPortalClient() {
   const initialSeedDoneRef = useRef<boolean>(false);
   const knownActiveIdsRef = useRef<Set<string>>(new Set());
   const pendingLocalUpdateRef = useRef<Map<string, number>>(new Map());
+  const isPollingRef = useRef<boolean>(false);
   const soundEnabledRef = useRef<boolean>(soundEnabled);
   soundEnabledRef.current = soundEnabled;
 
-  // Refresh prep timers every 15 seconds (initialized in effect for Next.js Cache Components)
+  // Refresh prep timers every 15 seconds & keep truthful audio context state
   useEffect(() => {
     setNowMs(Date.now());
-    const t = setInterval(() => setNowMs(Date.now()), 15000);
-    return () => clearInterval(t);
+    const syncAudioState = () => {
+      const state = getAudioState();
+      setAudioState(state);
+      if (state === 'running') setAudioUnlocked(true);
+    };
+    syncAudioState();
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+      syncAudioState();
+    }, 1000);
+    return () => clearInterval(timer);
   }, []);
 
-  // Unlock browser audio on first pointer interaction
+  const activateKitchenAlerts = useCallback(() => {
+    const unlocked = unlockAudio();
+    const state = getAudioState();
+    setAudioState(state);
+    if (unlocked || state === 'running') setAudioUnlocked(true);
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }, []);
+
+  // Unlock browser audio on first pointer or key interaction anywhere
   useEffect(() => {
     const handleFirstTap = () => {
-      unlockAudio();
-      setAudioUnlocked(true);
+      activateKitchenAlerts();
     };
-    window.addEventListener('pointerdown', handleFirstTap, { once: true });
-    return () => window.removeEventListener('pointerdown', handleFirstTap);
+    window.addEventListener('pointerdown', handleFirstTap, { passive: true });
+    window.addEventListener('keydown', handleFirstTap, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstTap);
+      window.removeEventListener('keydown', handleFirstTap);
+    };
+  }, [activateKitchenAlerts]);
+
+  const notifySimultaneousOrders = useCallback((incomingList: Order[]) => {
+    if (incomingList.length === 0) return;
+
+    setRecentAlerts((prev) => {
+      const merged = [...incomingList, ...prev.filter((p) => !incomingList.some((n) => n.id === p.id))];
+      return merged.slice(0, 6);
+    });
+
+    if (soundEnabledRef.current) {
+      playOrderBellSound();
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([300, 100, 300, 100, 300]);
+    }
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      incomingList.forEach((ord) => {
+        const tbl = ord.tableNumber
+          ? `Table ${normalizeTableNumber(ord.tableNumber) || ord.tableNumber}`
+          : ord.orderType;
+        const itemCount = ord.items.reduce((s, it) => s + (it.quantity || 1), 0);
+        try {
+          new Notification(`🔔 New Kitchen Order: ${tbl}`, {
+            body: `#${ord.orderNumber} (${itemCount} items)${ord.customerName ? ` • ${ord.customerName}` : ''}`,
+            tag: ord.id,
+            requireInteraction: true,
+          });
+        } catch {}
+      });
+    }
   }, []);
 
   const fetchOrdersFromServer = useCallback(async () => {
+    if (isPollingRef.current) return;
+    isPollingRef.current = true;
     try {
       const res = await fetch(`/api/orders?ts=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
@@ -76,7 +134,7 @@ export default function KitchenPortalClient() {
         const newlyArrived = activeList.filter((o) => !knownActiveIdsRef.current.has(o.id));
         if (newlyArrived.length > 0) {
           newlyArrived.forEach((o) => knownActiveIdsRef.current.add(o.id));
-          setNewOrderAlert(newlyArrived[0]);
+          notifySimultaneousOrders(newlyArrived);
         }
       }
 
@@ -96,13 +154,27 @@ export default function KitchenPortalClient() {
       setIsSyncing(false);
     } catch (err) {
       console.error('Kitchen poll error:', err);
+    } finally {
+      isPollingRef.current = false;
     }
-  }, []);
+  }, [notifySimultaneousOrders]);
 
   useEffect(() => {
     fetchOrdersFromServer();
-    const timer = setInterval(fetchOrdersFromServer, 1500);
-    return () => clearInterval(timer);
+    const timer = setInterval(fetchOrdersFromServer, 800);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('restroflow_realtime_sync');
+      bc.onmessage = () => {
+        fetchOrdersFromServer();
+      };
+    }
+
+    return () => {
+      clearInterval(timer);
+      bc?.close();
+    };
   }, [fetchOrdersFromServer]);
 
   const pushOrderUpdate = async (updatedOrder: Order) => {
@@ -156,9 +228,7 @@ export default function KitchenPortalClient() {
       updatedAt: new Date().toISOString(),
     };
     await pushOrderUpdate(updated);
-    if (newOrderAlert?.id === order.id) {
-      setNewOrderAlert(null);
-    }
+    setRecentAlerts((prev) => prev.filter((a) => a.id !== order.id));
   };
 
   const handleMarkServed = async (order: Order) => {
@@ -210,15 +280,14 @@ export default function KitchenPortalClient() {
     };
 
     ringNow();
-    const ringTimer = setInterval(ringNow, 2500);
+    const ringTimer = setInterval(ringNow, 2200);
     return () => clearInterval(ringTimer);
   }, [soundEnabled, pendingAcceptOrders.length]);
 
   const handleAcceptAllPending = async () => {
-    unlockAudio();
-    setAudioUnlocked(true);
+    activateKitchenAlerts();
     await Promise.all(pendingAcceptOrders.map((ord) => handleStartPreparing(ord)));
-    setNewOrderAlert(null);
+    setRecentAlerts([]);
   };
 
   const readyOrders = useMemo(() => {
@@ -308,58 +377,102 @@ export default function KitchenPortalClient() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
-        {/* Continuous Ringing Alert Banner while any unaccepted order is waiting */}
+        {/* Browser Autoplay Warning Banner when tab hasn't been tapped yet */}
+        {soundEnabled && audioState === 'suspended' && (
+          <button
+            type="button"
+            onClick={() => {
+              activateKitchenAlerts();
+              playOrderBellSound();
+            }}
+            className="w-full p-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#5c040e] border-2 border-[#5c040e] shadow-md flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-colors"
+          >
+            <div className="flex items-center gap-2.5 text-left">
+              <Volume2 className="w-5 h-5 shrink-0 animate-bounce" />
+              <div>
+                <div className="text-xs sm:text-sm font-black uppercase">
+                  Browser Sound Is Paused — Tap Here Once to Activate Loud Kitchen Bell
+                </div>
+                <div className="text-[11px] font-semibold">
+                  Required by Chrome/Safari on fresh tabs so orders ring automatically at full volume.
+                </div>
+              </div>
+            </div>
+            <span className="px-3 py-1.5 rounded-full bg-[#5c040e] text-[#f5f0e8] text-xs font-extrabold shrink-0">
+              Activate Sound &amp; Alerts
+            </span>
+          </button>
+        )}
+
+        {/* Continuous Ringing Alert Banner listing ALL simultaneous unaccepted orders */}
         {pendingAcceptOrders.length > 0 && (
           <div className="p-3.5 sm:p-4 rounded-2xl bg-[#5c040e] text-[#f5f0e8] border-2 border-amber-300 shadow-lg flex flex-wrap items-center justify-between gap-3 animate-in slide-in-from-top-2">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
               <div className="w-10 h-10 rounded-full bg-amber-300 text-[#5c040e] flex items-center justify-center shrink-0 animate-bounce">
                 <Bell className="w-5 h-5" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-black uppercase tracking-wide flex items-center gap-2 flex-wrap">
                   <span>
                     {soundEnabled ? '🔔 Bell Ringing' : '🔕 Bell Muted'} • {pendingAcceptOrders.length}{' '}
                     {pendingAcceptOrders.length === 1 ? 'New Order' : 'New Orders'} Waiting Acceptance
                   </span>
                 </div>
-                <div className="text-xs text-[#f5f0e8]/85 truncate">
-                  Tap Accept on the order below (or Accept All) to stop the bell and begin preparing.
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  {pendingAcceptOrders.map((ord) => {
+                    const tbl = ord.tableNumber
+                      ? `Table ${normalizeTableNumber(ord.tableNumber) || ord.tableNumber}`
+                      : ord.orderType;
+                    return (
+                      <span
+                        key={ord.id}
+                        className="px-2 py-0.5 rounded-full bg-amber-300 text-[#5c040e] text-[11px] font-extrabold"
+                      >
+                        {tbl} (#{ord.orderNumber})
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             </div>
             <button
               type="button"
               onClick={handleAcceptAllPending}
-              className="px-4 py-2 rounded-full bg-amber-300 hover:bg-amber-200 text-[#5c040e] text-xs font-black cursor-pointer shadow-xs"
+              className="px-4 py-2 rounded-full bg-amber-300 hover:bg-amber-200 text-[#5c040e] text-xs font-black cursor-pointer shadow-xs shrink-0"
             >
               Accept All &amp; Stop Bell
             </button>
           </div>
         )}
 
-        {/* New Order Info Banner (if accepted/dismissible) */}
-        {newOrderAlert && pendingAcceptOrders.length === 0 && (
+        {/* Recent Incoming Multi-Table Toast (if accepted quickly) */}
+        {recentAlerts.length > 0 && pendingAcceptOrders.length === 0 && (
           <div className="p-3.5 sm:p-4 rounded-2xl bg-[#5c040e] text-[#f5f0e8] border-2 border-amber-300 shadow-lg flex flex-wrap items-center justify-between gap-3 animate-in slide-in-from-top-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-amber-300 text-[#5c040e] flex items-center justify-center shrink-0 animate-bounce">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-full bg-amber-300 text-[#5c040e] flex items-center justify-center shrink-0">
                 <Bell className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-black uppercase tracking-wide">
-                  New Kitchen Ticket •{' '}
-                  {newOrderAlert.tableNumber
-                    ? `Table ${normalizeTableNumber(newOrderAlert.tableNumber) || newOrderAlert.tableNumber}`
-                    : newOrderAlert.orderType}
+                  Recent Kitchen Tickets ({recentAlerts.length})
                 </div>
                 <div className="text-xs text-[#f5f0e8]/85 truncate">
-                  #{newOrderAlert.orderNumber} • {newOrderAlert.items.reduce((s, it) => s + (it.quantity || 1), 0)} items
-                  {newOrderAlert.customerName ? ` • ${newOrderAlert.customerName}` : ''}
+                  {recentAlerts
+                    .map(
+                      (ord) =>
+                        `${
+                          ord.tableNumber
+                            ? `Table ${normalizeTableNumber(ord.tableNumber) || ord.tableNumber}`
+                            : ord.orderType
+                        } #${ord.orderNumber}`
+                    )
+                    .join(' • ')}
                 </div>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => setNewOrderAlert(null)}
+              onClick={() => setRecentAlerts([])}
               className="px-3.5 py-1.5 rounded-full bg-[#f5f0e8] text-[#5c040e] text-xs font-extrabold cursor-pointer"
             >
               Got It

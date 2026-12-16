@@ -483,7 +483,7 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
     const newOrderNumber = `QR-${Date.now().toString().slice(-4)}`;
 
     const newOrder: Order = {
-      id: `ord-qr-${Date.now()}`,
+      id: `ord-qr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       outletId: currentOutletId,
       orderNumber: newOrderNumber,
       orderType: 'QR_ORDER',
@@ -540,6 +540,11 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
       setReadyAlertOrder(null);
       try {
         localStorage.setItem(orderStorageKey, JSON.stringify(updatedWithKot));
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('restroflow_realtime_sync');
+          bc.postMessage({ type: 'ORDER_PLACED', orderId: newOrder.id });
+          bc.close();
+        }
       } catch {}
       setCart([]);
       setIsCartOpen(false);

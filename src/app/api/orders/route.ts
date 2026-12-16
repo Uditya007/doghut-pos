@@ -6,6 +6,7 @@ import { INITIAL_ORDERS, INITIAL_TABLES } from '@/lib/db/initial-data';
 import { isOrderForTable, normalizeTableNumber } from '@/lib/table-utils';
 import {
   isSupabaseConfigured,
+  loadOrdersFromSupabase,
   loadPosStateFromSupabase,
   savePosStateToSupabase,
   upsertOrderToSupabase,
@@ -22,8 +23,15 @@ interface ServerData {
   lastUpdated: string;
 }
 
-// In-memory cache + persistent disk/Supabase backup
+// In-memory cache + serialized mutation queue to prevent simultaneous-order race conditions
 let cachedData: ServerData | null = null;
+let mutationChain: Promise<unknown> = Promise.resolve();
+
+function withMutationLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = mutationChain.then(task, task);
+  mutationChain = run.catch(() => {});
+  return run;
+}
 
 const LEGACY_MOCK_ORDER_IDS = new Set([
   'ord-qr-1794919536194',
@@ -67,13 +75,77 @@ function sanitizeServerData(data: ServerData): { cleaned: ServerData; changed: b
   };
 }
 
+function mergeOrdersById(baseOrders: Order[], extraOrders: Order[]): { merged: Order[]; changed: boolean } {
+  const byId = new Map<string, Order>();
+  for (const ord of baseOrders) {
+    if (ord?.id && !LEGACY_MOCK_ORDER_IDS.has(ord.id)) {
+      byId.set(ord.id, ord);
+    }
+  }
+
+  let changed = false;
+  for (const ord of extraOrders) {
+    if (!ord?.id || LEGACY_MOCK_ORDER_IDS.has(ord.id)) continue;
+    const existing = byId.get(ord.id);
+    if (!existing) {
+      byId.set(ord.id, ord);
+      changed = true;
+    } else {
+      const existingTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+      const incomingTs = new Date(ord.updatedAt || ord.createdAt || 0).getTime();
+      if (incomingTs > existingTs) {
+        byId.set(ord.id, ord);
+        changed = true;
+      }
+    }
+  }
+
+  const merged = Array.from(byId.values()).sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+  return { merged, changed };
+}
+
+function reconcileTablesWithOrders(tables: Table[], orders: Order[]): Table[] {
+  const activeOrders = orders.filter(
+    (o) => o.status !== 'PAID' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED'
+  );
+  return tables.map((tbl) => {
+    const matchingActive = activeOrders.find((o) => isOrderForTable(o, tbl));
+    if (matchingActive) {
+      return {
+        ...tbl,
+        status: matchingActive.status === 'BILLED' ? ('BILL_PRINTED' as const) : ('OCCUPIED' as const),
+        currentOrderId: matchingActive.id,
+        occupiedSince: tbl.occupiedSince || matchingActive.createdAt || new Date().toISOString(),
+      };
+    }
+    return tbl;
+  });
+}
+
 async function loadServerData(): Promise<ServerData> {
   if (isSupabaseConfigured()) {
-    const remote = await loadPosStateFromSupabase<ServerData>();
-    if (remote) {
-      const { cleaned, changed } = sanitizeServerData(remote);
+    const [remoteState, remoteOrders] = await Promise.all([
+      loadPosStateFromSupabase<ServerData>(),
+      loadOrdersFromSupabase<Order>(),
+    ]);
+    if (remoteState || (remoteOrders && remoteOrders.length > 0)) {
+      const base: ServerData = remoteState || {
+        orders: [],
+        tables: INITIAL_TABLES,
+        waiterCalls: [],
+        lastUpdated: new Date().toISOString(),
+      };
+      const { merged, changed: mergedChanged } = mergeOrdersById(base.orders || [], remoteOrders || []);
+      const reconciledBase: ServerData = {
+        ...base,
+        orders: merged,
+        tables: reconcileTablesWithOrders(base.tables || INITIAL_TABLES, merged),
+      };
+      const { cleaned, changed } = sanitizeServerData(reconciledBase);
       cachedData = cleaned;
-      if (changed) {
+      if (changed || mergedChanged) {
         await saveServerData(cleaned);
       }
       return cleaned;
@@ -147,11 +219,13 @@ export async function GET() {
   });
 }
 
-// POST /api/orders -> Place order from phone QR, call waiter, or sync POS
+// POST /api/orders -> Place order from phone QR, call waiter, or sync POS (serialized to prevent concurrent overwrites)
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const data = await loadServerData();
+
+    return await withMutationLock(async () => {
+      const data = await loadServerData();
 
     if (body.action === 'PLACE_ORDER' && body.order) {
       const rawOrder: Order = body.order;
@@ -300,7 +374,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true }, { headers: corsHeaders });
     }
 
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400, headers: corsHeaders });
+      return NextResponse.json({ error: 'Invalid action' }, { status: 400, headers: corsHeaders });
+    });
   } catch (err: any) {
     console.error('API /api/orders error:', err);
     return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500, headers: corsHeaders });

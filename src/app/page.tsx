@@ -158,27 +158,45 @@ export default function RestroFlowMain() {
               }
             });
 
-            // Play the restaurant service bell audio chime on the POS terminal
+            // Play the loud bell alert on the POS terminal
             playOrderBellSound();
 
             const first = brandNewActiveOrders[0];
-            const tNum = normalizeTableNumber(first.tableNumber || first.tableId) || first.tableNumber || 'Takeaway';
-            const totalItemsCount = first.items.reduce((sum, it) => sum + (it.quantity || 1), 0);
+            const allLabels = brandNewActiveOrders.map((ord) => {
+              const tn = normalizeTableNumber(ord.tableNumber || ord.tableId) || ord.tableNumber;
+              return tn ? `Table ${tn}` : ord.orderType;
+            });
+            const uniqueLabels = Array.from(new Set(allLabels));
+            const totalItemsCount = brandNewActiveOrders.reduce(
+              (acc, ord) => acc + ord.items.reduce((sum, it) => sum + (it.quantity || 1), 0),
+              0
+            );
+            const totalValue = brandNewActiveOrders.reduce((acc, ord) => acc + (ord.finalTotal || 0), 0);
             const guestLabel = first.customerName ? `${first.customerName} • ` : '';
             const latestState = restroStore.getState();
             const occ = getTableOccupancySummary(latestState.tables, latestState.orders);
+
             restroStore.showNotification(
-              `🔔 New Live Order: Table ${tNum}`,
-              `${guestLabel}Order #${first.orderNumber} (${totalItemsCount} items • ₹${first.finalTotal.toFixed(2)}) • ${occ.occupiedCount}/${occ.totalTables} tables occupied`,
+              brandNewActiveOrders.length > 1
+                ? `🔔 ${brandNewActiveOrders.length} Simultaneous Orders: ${uniqueLabels.join(', ')}`
+                : `🔔 New Live Order: ${uniqueLabels[0]}`,
+              brandNewActiveOrders.length > 1
+                ? `${brandNewActiveOrders.map((o) => `#${o.orderNumber}`).join(', ')} (${totalItemsCount} items • ₹${totalValue.toFixed(2)}) • ${occ.occupiedCount}/${occ.totalTables} tables occupied`
+                : `${guestLabel}Order #${first.orderNumber} (${totalItemsCount} items • ₹${first.finalTotal.toFixed(2)}) • ${occ.occupiedCount}/${occ.totalTables} tables occupied`,
               'success'
             );
 
             if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-              try {
-                new Notification(`दोghut POS — New Order (Table ${tNum})`, {
-                  body: `${guestLabel}${totalItemsCount} items • ₹${first.finalTotal.toFixed(2)}`,
-                });
-              } catch {}
+              brandNewActiveOrders.forEach((ord) => {
+                const tn = normalizeTableNumber(ord.tableNumber || ord.tableId) || ord.tableNumber || ord.orderType;
+                const count = ord.items.reduce((sum, it) => sum + (it.quantity || 1), 0);
+                try {
+                  new Notification(`दोghut POS — New Order (Table ${tn})`, {
+                    body: `${ord.customerName ? `${ord.customerName} • ` : ''}${count} items • ₹${ord.finalTotal.toFixed(2)}`,
+                    tag: ord.id,
+                  });
+                } catch {}
+              });
             }
           }
         }
@@ -233,9 +251,18 @@ export default function RestroFlowMain() {
     const interval = setInterval(pollServer, 800);
     pollServer();
 
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('restroflow_realtime_sync');
+      bc.onmessage = () => {
+        pollServer();
+      };
+    }
+
     return () => {
       isCancelled = true;
       clearInterval(interval);
+      bc?.close();
     };
   }, []);
 

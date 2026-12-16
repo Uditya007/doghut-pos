@@ -41,6 +41,32 @@ export async function loadPosStateFromSupabase<T>(): Promise<T | null> {
   }
 }
 
+export async function loadOrdersFromSupabase<T>(): Promise<T[] | null> {
+  if (!isSupabaseConfigured()) return null;
+
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/pos_orders?select=payload&order=created_at.desc&limit=250`,
+      {
+        method: 'GET',
+        headers: getHeaders(),
+        cache: 'no-store',
+      }
+    );
+
+    if (!res.ok) {
+      console.error('Supabase GET pos_orders failed:', res.status, await res.text());
+      return null;
+    }
+
+    const rows = (await res.json()) as Array<{ payload: T }>;
+    return (rows || []).map((r) => r.payload).filter(Boolean);
+  } catch (err) {
+    console.error('Supabase loadOrdersFromSupabase error:', err);
+    return null;
+  }
+}
+
 export async function savePosStateToSupabase<T>(data: T): Promise<boolean> {
   if (!isSupabaseConfigured()) return false;
 

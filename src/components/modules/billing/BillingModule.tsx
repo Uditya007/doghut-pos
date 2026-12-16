@@ -429,7 +429,7 @@ export const BillingModule: React.FC = () => {
         activeOrderType === 'COUNTER' ? 'CTR' : activeOrderType === 'TAKEAWAY' ? 'TKW' : 'ORD';
       const newOrderNum = `${prefix}-${Date.now().toString().slice(-4)}`;
       const orderToSave: Order = {
-        id: `ord-${Date.now()}`,
+        id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         outletId: currentOutletId,
         orderNumber: newOrderNum,
         orderType: activeOrderType,
