@@ -50,7 +50,7 @@ export const BillingModule: React.FC = () => {
   }, [tables, selectedTableNumber]);
 
   const [activeOrderType, setActiveOrderType] = useState<OrderType>('DINE_IN');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('cat-brews');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showTableSelector, setShowTableSelector] = useState(false);
 
@@ -212,9 +212,13 @@ export const BillingModule: React.FC = () => {
 
   // Filtered menu products
   const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
-      const matchCat = selectedCategoryId === 'all' || p.categoryId === selectedCategoryId;
-      const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.shortCode.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchCat = q ? true : selectedCategoryId === 'all' || p.categoryId === selectedCategoryId;
+      const matchSearch =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.shortCode.toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
   }, [products, selectedCategoryId, searchQuery]);
@@ -826,16 +830,35 @@ export const BillingModule: React.FC = () => {
 
         {/* Category Pill Buttons Strip */}
         <div className="flex gap-2.5 overflow-x-auto pb-2 no-scrollbar mb-4">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCategoryId('all');
+              setSearchQuery('');
+            }}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              selectedCategoryId === 'all' && !searchQuery.trim()
+                ? 'bg-[#5c040e] text-[#f5f0e8] border border-[#5c040e] shadow-sm'
+                : 'bg-[#fdfbf7] text-[#7b3a41] border border-[#e6d9cc] hover:bg-[#efe6da]'
+            }`}
+          >
+            <span>✨</span>
+            <span>All Menu ({products.length})</span>
+          </button>
           {categories.map((cat) => {
-            const isSelected = selectedCategoryId === cat.id;
+            const isSelected = selectedCategoryId === cat.id && !searchQuery.trim();
             const emoji = categoryIcons[cat.id] || '🍴';
             return (
               <button
                 key={cat.id}
-                onClick={() => setSelectedCategoryId(cat.id)}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                type="button"
+                onClick={() => {
+                  setSelectedCategoryId(cat.id);
+                  setSearchQuery('');
+                }}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#f6e8ea] text-[#5c040e] border border-[#dcb7bc] shadow-sm'
+                    ? 'bg-[#5c040e] text-[#f5f0e8] border border-[#5c040e] shadow-sm'
                     : 'bg-[#fdfbf7] text-[#7b3a41] border border-[#e6d9cc] hover:bg-[#efe6da]'
                 }`}
               >
@@ -846,13 +869,15 @@ export const BillingModule: React.FC = () => {
           })}
         </div>
 
-        {/* Section Title: e.g. "Choose Pizza" (Left) + "10 Pizza Result" (Right) */}
+        {/* Section Title */}
         <div className="flex items-center justify-between mb-4 px-1">
           <h2 className="text-lg font-bold text-[#5c040e] tracking-tight">
-            Choose {selectedCategoryId === 'all' ? 'Menu' : activeCategoryName}
+            {searchQuery.trim()
+              ? `Search Results for "${searchQuery.trim()}"`
+              : `Choose ${selectedCategoryId === 'all' ? 'All Menu' : activeCategoryName}`}
           </h2>
           <span className="text-xs text-[#8f5b60] font-medium">
-            {filteredProducts.length} {activeCategoryName} Result
+            {filteredProducts.length} {filteredProducts.length === 1 ? 'Item' : 'Items'}
           </span>
         </div>
 
