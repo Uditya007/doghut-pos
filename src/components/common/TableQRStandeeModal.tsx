@@ -43,22 +43,105 @@ export const TableQRStandeeModal: React.FC<TableQRStandeeModalProps> = ({
   }, [activeTable]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const origin = window.location.origin;
-      setOriginUrl(origin);
-      const targetUrl = `${origin}/order/${selectedTable.number}`;
-      
-      QRCode.toDataURL(targetUrl, {
-        width: 320,
-        margin: 2,
-        color: {
-          dark: '#5c040e',
-          light: '#ffffff',
-        },
-      })
-        .then((url) => setQrDataUrl(url))
-        .catch((err) => console.error('Failed to generate QR:', err));
-    }
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+    const origin = window.location.origin;
+    setOriginUrl(origin);
+    const displayNum = selectedTable.number.replace(/^T(\d+)$/i, 'T-$1');
+    const tableLabel = selectedTable.number.replace(/^T(\d+)$/i, 'TABLE $1').toUpperCase();
+    const targetUrl = `${origin}/order/${displayNum}`;
+
+    const renderBrandedQr = async () => {
+      try {
+        const qr = QRCode.create(targetUrl, { errorCorrectionLevel: 'H' });
+        const modCount = qr.modules.size;
+        const canvasSize = 420;
+        const modSize = Math.floor((canvasSize - 44) / modCount);
+        const qrPx = modCount * modSize;
+        const offset = Math.floor((canvasSize - qrPx) / 2);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = canvasSize;
+        canvas.height = canvasSize;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+        const centerMod = Math.floor(modCount / 2);
+        const clearRadius = Math.max(4, Math.floor(modCount * 0.135));
+        ctx.fillStyle = '#5c040e';
+
+        for (let r = 0; r < modCount; r++) {
+          for (let c = 0; c < modCount; c++) {
+            if (Math.abs(r - centerMod) <= clearRadius && Math.abs(c - centerMod) <= clearRadius) {
+              continue;
+            }
+            if (qr.modules.get(r, c)) {
+              ctx.fillRect(offset + c * modSize, offset + r * modSize, modSize, modSize);
+            }
+          }
+        }
+
+        const badgeSize = Math.round(canvasSize * 0.245);
+        const bx = (canvasSize - badgeSize) / 2;
+        const by = (canvasSize - badgeSize) / 2;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(bx - 6, by - 6, badgeSize + 12, badgeSize + 12, 16);
+        ctx.fill();
+
+        ctx.fillStyle = '#5c040e';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, badgeSize, badgeSize, 13);
+        ctx.fill();
+
+        await new Promise<void>((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = badgeSize * 0.74;
+            const maxH = badgeSize * 0.4;
+            const scale = Math.min(maxW / img.width, maxH / img.height);
+            const lw = img.width * scale;
+            const lh = img.height * scale;
+            ctx.drawImage(img, bx + (badgeSize - lw) / 2, by + badgeSize * 0.12, lw, lh);
+            resolve();
+          };
+          img.onerror = () => resolve();
+          img.src = '/doghut-logo-transparent.png';
+        });
+
+        ctx.strokeStyle = 'rgba(245, 240, 232, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx + 14, by + badgeSize * 0.57);
+        ctx.lineTo(bx + badgeSize - 14, by + badgeSize * 0.57);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f5f0e8';
+        ctx.font = '800 15px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tableLabel, canvasSize / 2, by + badgeSize * 0.74);
+
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '700 8px system-ui, sans-serif';
+        ctx.fillText('SCAN TO ORDER', canvasSize / 2, by + badgeSize * 0.89);
+
+        if (!cancelled) {
+          setQrDataUrl(canvas.toDataURL('image/png'));
+        }
+      } catch (err) {
+        console.error('Failed to generate QR:', err);
+      }
+    };
+
+    renderBrandedQr();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTable]);
 
   if (!isOpen) return null;
