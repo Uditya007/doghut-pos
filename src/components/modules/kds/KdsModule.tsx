@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   ChefHat, 
   Clock, 
@@ -15,6 +15,7 @@ import {
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
 import { Order } from '@/types';
+import { playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
 
 export const KdsModule: React.FC = () => {
   const { orders } = useRestroStore();
@@ -24,6 +25,31 @@ export const KdsModule: React.FC = () => {
   const kitchenOrders = orders.filter(
     (o) => o.status === 'KITCHEN_PREPARING' || o.status === 'CONFIRMED' || o.status === 'PLACED'
   );
+
+  const pendingAcceptCount = kitchenOrders.filter(
+    (o) => o.status === 'PLACED' || o.status === 'CONFIRMED'
+  ).length;
+
+  useEffect(() => {
+    if (pendingAcceptCount === 0) return;
+    playOrderBellSound();
+    const t = setInterval(() => {
+      playOrderBellSound();
+    }, 2500);
+    return () => clearInterval(t);
+  }, [pendingAcceptCount]);
+
+  const handleAcceptOrder = (order: Order) => {
+    unlockAudio();
+    const updated: Order = {
+      ...order,
+      status: 'KITCHEN_PREPARING',
+      items: order.items.map((it) => (it.status === 'PENDING' ? { ...it, status: 'PREPARING' } : it)),
+      updatedAt: new Date().toISOString(),
+    };
+    restroStore.saveOrder(updated);
+    restroStore.showNotification('Order Accepted', `Order #${order.orderNumber} accepted by Kitchen`, 'success');
+  };
 
   const handleMarkItemReady = (orderId: string, itemId: string) => {
     restroStore.updateOrderItemStatus(orderId, itemId, 'READY');
@@ -200,7 +226,16 @@ export const KdsModule: React.FC = () => {
                 </div>
 
                 {/* Action Footer */}
-                <div className="p-4 border-t border-[#efe6da] bg-white">
+                <div className="p-4 border-t border-[#efe6da] bg-white space-y-2">
+                  {(ord.status === 'PLACED' || ord.status === 'CONFIRMED') && (
+                    <button
+                      onClick={() => handleAcceptOrder(ord)}
+                      className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#5c040e] font-black text-xs shadow-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer animate-pulse"
+                    >
+                      <Bell className="w-4 h-4" />
+                      <span>Accept Order (Stop Bell)</span>
+                    </button>
+                  )}
                   <button
                     onClick={() => handleCompleteOrder(ord)}
                     className="w-full py-3 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"

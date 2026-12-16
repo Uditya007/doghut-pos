@@ -528,10 +528,10 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
 
       // Save into local reactive store so same-device POS tab also updates immediately
       restroStore.saveOrder(newOrder, { fromServer: true });
-      const kot = restroStore.fireKOT(newOrder.id);
+      const kot = restroStore.fireKOT(newOrder.id, undefined, { keepPlaced: true });
       const updatedWithKot: Order = {
         ...newOrder,
-        status: 'KITCHEN_PREPARING',
+        status: 'PLACED',
         kots: [kot],
         updatedAt: new Date().toISOString(),
       };

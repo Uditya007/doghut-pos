@@ -463,10 +463,10 @@ export const BillingModule: React.FC = () => {
       const saved = restroStore.saveOrder(orderToSave);
       setDraftItems([]);
       setDraftGuestName('');
-      const kot = restroStore.fireKOT(saved.id);
+      const kot = restroStore.fireKOT(saved.id, undefined, { keepPlaced: true });
       const updatedWithKot = restroStore.getState().orders.find((o) => o.id === saved.id) || {
         ...saved,
-        status: 'KITCHEN_PREPARING' as const,
+        status: 'PLACED' as const,
         kots: [kot],
       };
 
@@ -1568,7 +1568,7 @@ export const BillingModule: React.FC = () => {
             setDraftItems([]);
             setPaymentOrder(null);
             setSelectedOrderId(null);
-            if (settledOrder.status === 'KITCHEN_PREPARING') {
+            if (settledOrder.status === 'KITCHEN_PREPARING' || settledOrder.status === 'PLACED') {
               setRunningOrdersFilter('ALL');
               setShowRunningOrders(true);
             }

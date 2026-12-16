@@ -77,12 +77,6 @@ export default function KitchenPortalClient() {
         if (newlyArrived.length > 0) {
           newlyArrived.forEach((o) => knownActiveIdsRef.current.add(o.id));
           setNewOrderAlert(newlyArrived[0]);
-          if (soundEnabledRef.current) {
-            playOrderBellSound();
-          }
-          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-            navigator.vibrate([220, 100, 220]);
-          }
         }
       }
 
@@ -190,8 +184,42 @@ export default function KitchenPortalClient() {
   const activeKitchenOrders = useMemo(() => {
     return orders
       .filter((o) => o.status === 'PLACED' || o.status === 'CONFIRMED' || o.status === 'KITCHEN_PREPARING')
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      .sort((a, b) => {
+        const aUnaccepted = a.status === 'PLACED' || a.status === 'CONFIRMED' ? 0 : 1;
+        const bUnaccepted = b.status === 'PLACED' || b.status === 'CONFIRMED' ? 0 : 1;
+        if (aUnaccepted !== bUnaccepted) return aUnaccepted - bUnaccepted;
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      });
   }, [orders]);
+
+  // Orders not yet accepted by Kitchen -> ring bell repeatedly until accepted
+  const pendingAcceptOrders = useMemo(
+    () => activeKitchenOrders.filter((o) => o.status === 'PLACED' || o.status === 'CONFIRMED'),
+    [activeKitchenOrders]
+  );
+
+  useEffect(() => {
+    if (!soundEnabled || pendingAcceptOrders.length === 0) return;
+
+    const ringNow = () => {
+      if (!soundEnabledRef.current) return;
+      playOrderBellSound();
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([260, 120, 260]);
+      }
+    };
+
+    ringNow();
+    const ringTimer = setInterval(ringNow, 2500);
+    return () => clearInterval(ringTimer);
+  }, [soundEnabled, pendingAcceptOrders.length]);
+
+  const handleAcceptAllPending = async () => {
+    unlockAudio();
+    setAudioUnlocked(true);
+    await Promise.all(pendingAcceptOrders.map((ord) => handleStartPreparing(ord)));
+    setNewOrderAlert(null);
+  };
 
   const readyOrders = useMemo(() => {
     return orders
@@ -280,8 +308,37 @@ export default function KitchenPortalClient() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
-        {/* New Order Flashing Alert Banner */}
-        {newOrderAlert && (
+        {/* Continuous Ringing Alert Banner while any unaccepted order is waiting */}
+        {pendingAcceptOrders.length > 0 && (
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#5c040e] text-[#f5f0e8] border-2 border-amber-300 shadow-lg flex flex-wrap items-center justify-between gap-3 animate-in slide-in-from-top-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-full bg-amber-300 text-[#5c040e] flex items-center justify-center shrink-0 animate-bounce">
+                <Bell className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-black uppercase tracking-wide flex items-center gap-2 flex-wrap">
+                  <span>
+                    {soundEnabled ? '🔔 Bell Ringing' : '🔕 Bell Muted'} • {pendingAcceptOrders.length}{' '}
+                    {pendingAcceptOrders.length === 1 ? 'New Order' : 'New Orders'} Waiting Acceptance
+                  </span>
+                </div>
+                <div className="text-xs text-[#f5f0e8]/85 truncate">
+                  Tap Accept on the order below (or Accept All) to stop the bell and begin preparing.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleAcceptAllPending}
+              className="px-4 py-2 rounded-full bg-amber-300 hover:bg-amber-200 text-[#5c040e] text-xs font-black cursor-pointer shadow-xs"
+            >
+              Accept All &amp; Stop Bell
+            </button>
+          </div>
+        )}
+
+        {/* New Order Info Banner (if accepted/dismissible) */}
+        {newOrderAlert && pendingAcceptOrders.length === 0 && (
           <div className="p-3.5 sm:p-4 rounded-2xl bg-[#5c040e] text-[#f5f0e8] border-2 border-amber-300 shadow-lg flex flex-wrap items-center justify-between gap-3 animate-in slide-in-from-top-2">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-full bg-amber-300 text-[#5c040e] flex items-center justify-center shrink-0 animate-bounce">
@@ -392,6 +449,7 @@ export default function KitchenPortalClient() {
               const tableLabel = normalizeTableNumber(ord.tableNumber || ord.tableId) || ord.tableNumber || ord.orderType;
               const readyItemsCount = ord.items.filter((it) => it.status === 'READY' || it.status === 'SERVED').length;
               const isBusy = busyOrderId === ord.id;
+              const isAwaitingAccept = activeTab === 'ACTIVE' && (ord.status === 'PLACED' || ord.status === 'CONFIRMED');
 
               return (
                 <article
@@ -399,6 +457,8 @@ export default function KitchenPortalClient() {
                   className={`rounded-[24px] border flex flex-col overflow-hidden shadow-xs transition-all ${
                     activeTab === 'READY'
                       ? 'bg-[#f4fbf7] border-emerald-300'
+                      : isAwaitingAccept
+                      ? 'bg-[#fffdf7] border-2 border-amber-400 ring-2 ring-amber-300/60'
                       : isUrgent
                       ? 'bg-[#fffafa] border-rose-400'
                       : 'bg-[#fdfbf7] border-[#e6d9cc]'
@@ -409,6 +469,8 @@ export default function KitchenPortalClient() {
                     className={`px-4 py-3.5 border-b flex items-start justify-between gap-2 ${
                       activeTab === 'READY'
                         ? 'bg-emerald-50 border-emerald-200'
+                        : isAwaitingAccept
+                        ? 'bg-amber-50 border-amber-200'
                         : isUrgent
                         ? 'bg-rose-50 border-rose-200'
                         : 'bg-[#f5f0e8]/70 border-[#e6d9cc]'
@@ -430,6 +492,11 @@ export default function KitchenPortalClient() {
                         {ord.isPaid && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
                             PAID
+                          </span>
+                        )}
+                        {isAwaitingAccept && (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black animate-pulse">
+                            RINGING • NEW
                           </span>
                         )}
                       </div>
@@ -526,15 +593,19 @@ export default function KitchenPortalClient() {
                   <div className="p-4 pt-2 border-t border-[#e6d9cc]/70 bg-white/60 flex flex-col gap-2">
                     {activeTab === 'ACTIVE' ? (
                       <>
-                        {ord.status === 'PLACED' && (
+                        {(ord.status === 'PLACED' || ord.status === 'CONFIRMED') && (
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => handleStartPreparing(ord)}
-                            className="w-full py-2.5 rounded-xl bg-[#f6e8ea] hover:bg-[#ebd6d9] text-[#5c040e] border border-[#dcb7bc] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                            onClick={() => {
+                              unlockAudio();
+                              setAudioUnlocked(true);
+                              handleStartPreparing(ord);
+                            }}
+                            className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#5c040e] border border-amber-500 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm animate-pulse"
                           >
-                            <Flame className="w-4 h-4" />
-                            <span>Start Preparing</span>
+                            <Bell className="w-4 h-4" />
+                            <span>Accept Order (Stop Bell)</span>
                           </button>
                         )}
                         <button

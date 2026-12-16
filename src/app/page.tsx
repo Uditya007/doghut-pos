@@ -123,7 +123,7 @@ export default function RestroFlowMain() {
             brandNewActiveOrders.forEach((newOrder: Order) => {
               restroStore.saveOrder(newOrder, { fromServer: true });
               if (!newOrder.kots || newOrder.kots.length === 0) {
-                restroStore.fireKOT(newOrder.id);
+                restroStore.fireKOT(newOrder.id, undefined, { keepPlaced: true });
               }
 
               // Notify active BillingModule to automatically view this table and order

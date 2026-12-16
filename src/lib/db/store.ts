@@ -373,7 +373,7 @@ class Store {
     return order;
   }
 
-  public fireKOT(orderId: string, station?: string): KOT {
+  public fireKOT(orderId: string, station?: string, options?: { keepPlaced?: boolean }): KOT {
     const order = this.state.orders.find((o) => o.id === orderId);
     if (!order) throw new Error('Order not found');
 
@@ -400,16 +400,21 @@ class Store {
       kitchenStation: station || 'MAIN_KITCHEN',
       createdAt: new Date().toISOString(),
       items: itemsToFire,
-      status: 'PREPARING',
+      status: options?.keepPlaced ? 'PENDING' : 'PREPARING',
     };
+
+    const nextStatus =
+      options?.keepPlaced && (order.status === 'PLACED' || order.status === 'CONFIRMED')
+        ? order.status
+        : 'KITCHEN_PREPARING';
 
     const updatedOrder: Order = {
       ...order,
-      status: 'KITCHEN_PREPARING',
+      status: nextStatus,
       kots: [...(order.kots || []), kot],
       items: order.items.map((it) => ({
         ...it,
-        status: it.status === 'PENDING' ? 'PREPARING' : it.status,
+        status: !options?.keepPlaced && it.status === 'PENDING' ? 'PREPARING' : it.status,
       })),
       updatedAt: new Date().toISOString(),
     };
@@ -457,7 +462,11 @@ class Store {
     const updatedOrder: Order = {
       ...order,
       invoiceNumber: invNo,
-      status: needsKitchenPrep ? 'KITCHEN_PREPARING' : 'COMPLETED',
+      status: needsKitchenPrep
+        ? order.status === 'KITCHEN_PREPARING'
+          ? 'KITCHEN_PREPARING'
+          : 'PLACED'
+        : 'COMPLETED',
       isPaid: true,
       payments: [...order.payments, ...payments],
       updatedAt: new Date().toISOString(),
