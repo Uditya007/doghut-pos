@@ -75,6 +75,16 @@ export default function RestroFlowMain() {
             return !currentById.has(serverOrd.id) && isActive;
           });
 
+          // Silently import settled/historical server orders so Day/Week/Month reports stay complete across devices
+          data.orders.forEach((serverOrd: Order) => {
+            if (restroStore.isOrderCancelled(serverOrd.id) || restroStore.isOrderSyncPending(serverOrd.id)) {
+              return;
+            }
+            if (!currentById.has(serverOrd.id) && (serverOrd.status === 'PAID' || serverOrd.status === 'COMPLETED' || serverOrd.isPaid)) {
+              restroStore.saveOrder(serverOrd, { fromServer: true });
+            }
+          });
+
           // Reconcile status updates ONLY when server has a strictly newer timestamp and no local sync is pending
           data.orders.forEach((serverOrd: Order) => {
             if (restroStore.isOrderSyncPending(serverOrd.id)) return;

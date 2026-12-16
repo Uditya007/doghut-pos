@@ -187,13 +187,18 @@ export const BillingModule: React.FC = () => {
     }
   }, [runningOrders, selectedTable, activeOrderType, selectedOrderId]);
 
-  // Draft items isolated per table / order type so Table 1 draft never appears in Table 2
+  // Draft items & optional guest booking name isolated per table / order type
   const [draftItemsByKey, setDraftItemsByKey] = useState<Record<string, OrderItem[]>>({});
+  const [guestNameByKey, setGuestNameByKey] = useState<Record<string, string>>({});
   const currentDraftKey =
     activeOrderType === 'DINE_IN'
       ? `DINE_IN:${selectedTable?.id || normalizeTableNumber(selectedTableNumber) || 'T1'}`
       : activeOrderType;
   const draftItems = draftItemsByKey[currentDraftKey] || [];
+  const draftGuestName = guestNameByKey[currentDraftKey] || '';
+  const setDraftGuestName = (name: string) => {
+    setGuestNameByKey((prev) => ({ ...prev, [currentDraftKey]: name }));
+  };
   const setDraftItems = (updater: OrderItem[] | ((prev: OrderItem[]) => OrderItem[])) => {
     setDraftItemsByKey((prev) => {
       const current = prev[currentDraftKey] || [];
@@ -409,6 +414,7 @@ export const BillingModule: React.FC = () => {
         status: 'PLACED',
         tableId: activeOrderType === 'DINE_IN' ? selectedTable?.id : undefined,
         tableNumber: activeOrderType === 'DINE_IN' ? selectedTable?.number : undefined,
+        customerName: draftGuestName.trim() || undefined,
         waiterName: currentUser.name,
         items: draftItems,
         subtotal: financials.subtotal,
@@ -434,6 +440,7 @@ export const BillingModule: React.FC = () => {
 
       const saved = restroStore.saveOrder(orderToSave);
       setDraftItems([]);
+      setDraftGuestName('');
       setSelectedOrderId(saved.id);
       restroStore.fireKOT(saved.id);
       return restroStore.getState().orders.find((o) => o.id === saved.id) || saved;
@@ -1016,16 +1023,40 @@ export const BillingModule: React.FC = () => {
               </div>
             </div>
 
-          {activeOrder && (activeOrder.customerName || activeOrder.customerPhone) && (
-            <div className="mb-3 px-3 py-2 rounded-xl bg-[#f5f0e8] border border-[#e6d9cc] flex items-center justify-between text-[11px]">
-              <span className="font-bold text-[#5c040e] truncate">
-                Guest: {activeOrder.customerName || 'Table Guest'}
-              </span>
+          {activeOrder ? (
+            <div className="mb-3 px-3 py-2 rounded-xl bg-[#f5f0e8] border border-[#e6d9cc] flex items-center justify-between gap-2 text-[11px]">
+              <input
+                type="text"
+                placeholder="Booked by (Guest Name)"
+                value={activeOrder.customerName || ''}
+                onChange={(e) => {
+                  restroStore.saveOrder({
+                    ...activeOrder,
+                    customerName: e.target.value,
+                    updatedAt: new Date().toISOString(),
+                  });
+                }}
+                className="bg-transparent font-bold text-[#5c040e] placeholder-[#8f5b60] outline-none min-w-0 flex-1"
+              />
               {activeOrder.customerPhone && (
                 <span className="text-[#7b3a41] font-semibold num shrink-0">
                   +91 {activeOrder.customerPhone}
                 </span>
               )}
+            </div>
+          ) : (
+            <div className="mb-3 px-3 py-2 rounded-xl bg-[#f5f0e8] border border-[#e6d9cc] flex items-center justify-between gap-2 text-[11px]">
+              <input
+                type="text"
+                placeholder={
+                  activeOrderType === 'DINE_IN'
+                    ? `Table ${selectedTable?.number || 'T1'} Guest / Booking Name (optional)`
+                    : 'Customer Name (optional)'
+                }
+                value={draftGuestName}
+                onChange={(e) => setDraftGuestName(e.target.value)}
+                className="bg-transparent font-bold text-[#5c040e] placeholder-[#8f5b60] outline-none min-w-0 flex-1"
+              />
             </div>
           )}
 
