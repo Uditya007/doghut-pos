@@ -26,7 +26,7 @@ import { PrintPreviewModal } from '@/components/common/PrintPreviewModal';
 import { TableScannerModal } from '@/components/common/TableScannerModal';
 import { TableQRStandeeModal } from '@/components/common/TableQRStandeeModal';
 import { playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
-import { isOrderForTable, normalizeTableNumber, resolveTableFromParam } from '@/lib/table-utils';
+import { getTableOccupancySummary, isOrderForTable, normalizeTableNumber, resolveTableFromParam } from '@/lib/table-utils';
 
 export const BillingModule: React.FC = () => {
   const { 
@@ -144,7 +144,12 @@ export const BillingModule: React.FC = () => {
     [displayedRunningOrders]
   );
 
-  // Tables that currently have active orders
+  // Tables that currently have active orders & live occupancy summary
+  const tableOccupancy = useMemo(
+    () => getTableOccupancySummary(tables, orders),
+    [tables, orders]
+  );
+
   const tablesWithActiveOrders = useMemo(() => {
     return tables.filter((t) =>
       runningOrders.some(
@@ -550,7 +555,9 @@ export const BillingModule: React.FC = () => {
               {showTableSelector && (
                 <div className="absolute left-0 lg:left-auto lg:right-0 top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-[#fdfbf7] border border-[#e6d9cc] rounded-2xl shadow-xl p-3 z-50">
                   <div className="flex items-center justify-between mb-2 px-1">
-                    <span className="text-[11px] font-semibold text-[#8f5b60]">Floor Plan (Table 1 – Table 10)</span>
+                    <span className="text-[11px] font-semibold text-[#8f5b60]">
+                      Floor Plan • {tableOccupancy.occupiedCount}/{tableOccupancy.totalTables} Occupied
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
@@ -564,26 +571,33 @@ export const BillingModule: React.FC = () => {
                     </button>
                   </div>
                   <div className="grid grid-cols-5 gap-1.5">
-                    {tables.map((t) => (
-                      <button
-                        key={t.id}
-                        onClick={() => {
-                          setSelectedTableNumber(t.number);
-                          setSelectedOrderId(null);
-                          setActiveOrderType('DINE_IN');
-                          setShowTableSelector(false);
-                        }}
-                        className={`py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                          selectedTable?.id === t.id
-                            ? 'bg-[#5c040e] text-[#f5f0e8] border-[#5c040e]'
-                            : t.status === 'OCCUPIED'
-                            ? 'bg-[#f6e8ea] text-[#5c040e] border-[#dcb7bc]'
-                            : 'bg-[#f5f0e8] text-[#5c040e] border-[#e6d9cc]'
-                        }`}
-                      >
-                        {t.number}
-                      </button>
-                    ))}
+                    {tables.map((t) => {
+                      const isTableOccupied = tableOccupancy.occupiedTables.some((ot) => ot.id === t.id);
+                      return (
+                        <button
+                          key={t.id}
+                          onClick={() => {
+                            setSelectedTableNumber(t.number);
+                            setSelectedOrderId(null);
+                            setActiveOrderType('DINE_IN');
+                            setShowTableSelector(false);
+                          }}
+                          className={`py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            selectedTable?.id === t.id
+                              ? 'bg-[#5c040e] text-[#f5f0e8] border-[#5c040e]'
+                              : isTableOccupied
+                              ? 'bg-[#f6e8ea] text-[#5c040e] border-[#5c040e]/40'
+                              : 'bg-[#f5f0e8] text-[#5c040e] border-[#e6d9cc]'
+                          }`}
+                        >
+                          {t.number}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2.5 pt-2 border-t border-[#efe6da] flex items-center justify-between text-[10px] font-semibold text-[#7b3a41] px-1">
+                    <span>Occupied: {tableOccupancy.occupiedCount}</span>
+                    <span>Free: {tableOccupancy.availableCount}</span>
                   </div>
                 </div>
               )}
@@ -591,13 +605,33 @@ export const BillingModule: React.FC = () => {
           )}
         </div>
 
-        {/* Table 1 to Table 10 Quick-Switch Bar */}
+        {/* Table 1 to Table 10 Quick-Switch Bar + Live Occupancy */}
         {activeOrderType === 'DINE_IN' && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-2 no-scrollbar mb-3">
-            <span className="text-[11px] font-bold text-[#7b3a41] whitespace-nowrap mr-1">Tables:</span>
+            <span
+              title={
+                tableOccupancy.occupiedNumbers.length > 0
+                  ? `Occupied tables: ${tableOccupancy.occupiedNumbers.join(', ')}`
+                  : 'No tables currently occupied'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap mr-1 shrink-0 border ${
+                tableOccupancy.occupiedCount > 0
+                  ? 'bg-[#f6e8ea] text-[#5c040e] border-[#dcb7bc]'
+                  : 'bg-[#fdfbf7] text-[#7b3a41] border-[#e6d9cc]'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  tableOccupancy.occupiedCount > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-[#8f5b60]/50'
+                }`}
+              />
+              <span>
+                Occupied {tableOccupancy.occupiedCount}/{tableOccupancy.totalTables}
+              </span>
+            </span>
             {tables.map((t) => {
               const isSelected = selectedTable?.id === t.id || selectedTable?.number === t.number;
-              const hasActiveOrder = tablesWithActiveOrders.some((at) => at.id === t.id);
+              const isOccupied = tableOccupancy.occupiedTables.some((ot) => ot.id === t.id);
               const tableLabel = t.number.replace(/^T(\d+)$/i, 'Table $1');
               return (
                 <button
@@ -612,12 +646,12 @@ export const BillingModule: React.FC = () => {
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                     isSelected
                       ? 'bg-[#5c040e] text-[#f5f0e8] shadow-xs'
-                      : hasActiveOrder
+                      : isOccupied
                       ? 'bg-[#fdfbf7] border border-[#5c040e]/40 text-[#5c040e] hover:border-[#5c040e]'
                       : 'bg-[#fdfbf7]/80 border border-[#e6d9cc] text-[#7b3a41] hover:border-[#5c040e]/50 hover:text-[#5c040e]'
                   }`}
                 >
-                  {hasActiveOrder && (
+                  {isOccupied && (
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                   )}
                   <span>{tableLabel}</span>
@@ -661,8 +695,14 @@ export const BillingModule: React.FC = () => {
                   </button>
                 </div>
               </div>
-              <div className="text-xs font-extrabold text-[#5c040e] num">
-                Total Running Bill: {formatPrice(runningOrdersGrandTotal)}
+              <div className="flex items-center gap-3 text-xs font-extrabold text-[#5c040e] num">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#f6e8ea] border border-[#dcb7bc] text-[11px]">
+                  Tables Occupied: {tableOccupancy.occupiedCount}/{tableOccupancy.totalTables}
+                  {tableOccupancy.occupiedNumbers.length > 0
+                    ? ` (${tableOccupancy.occupiedNumbers.join(', ')})`
+                    : ''}
+                </span>
+                <span>Total Running Bill: {formatPrice(runningOrdersGrandTotal)}</span>
               </div>
             </div>
 

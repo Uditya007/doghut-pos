@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
+import { getTableOccupancySummary } from '@/lib/table-utils';
 
 interface HeaderProps {
   onOpenShiftModal: () => void;
@@ -20,12 +21,13 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
-  const { outlets, currentOutletId, currentUser, users, isOnline, offlineQueue, currentShift, inventory } = useRestroStore();
+  const { outlets, currentOutletId, currentUser, users, isOnline, offlineQueue, currentShift, inventory, tables, orders } = useRestroStore();
   const [showOutletDropdown, setShowOutletDropdown] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
 
   const currentOutlet = outlets.find((o) => o.id === currentOutletId) || outlets[0];
   const lowStockCount = inventory.filter((i) => i.currentStock <= i.minAlertLevel).length;
+  const occupancy = getTableOccupancySummary(tables, orders);
 
   const handleToggleOnline = () => {
     restroStore.setOnlineStatus(!isOnline);
@@ -77,6 +79,29 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
               ))}
             </div>
           )}
+        </div>
+
+        {/* Live Occupied Tables Counter */}
+        <div
+          title={
+            occupancy.occupiedNumbers.length > 0
+              ? `Occupied: ${occupancy.occupiedNumbers.join(', ')} (${occupancy.availableCount} free)`
+              : `All ${occupancy.totalTables} tables free`
+          }
+          className={`flex items-center gap-1.5 text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-full border whitespace-nowrap ${
+            occupancy.occupiedCount > 0
+              ? 'bg-[#5c040e] text-[#f5f0e8] border-[#5c040e]'
+              : 'bg-[#f5f0e8] text-[#5c040e] border-[#e6d9cc]'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              occupancy.occupiedCount > 0 ? 'bg-emerald-400 animate-pulse' : 'bg-[#8f5b60]/50'
+            }`}
+          />
+          <span>
+            {occupancy.occupiedCount}/{occupancy.totalTables} Occupied
+          </span>
         </div>
 
         {/* Global Out of Stock Alert Indicator */}

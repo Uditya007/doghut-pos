@@ -6,7 +6,7 @@ import { Header } from '@/components/layout/Header';
 import { ShiftModal } from '@/components/common/ShiftModal';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
-import { normalizeTableNumber } from '@/lib/table-utils';
+import { normalizeTableNumber, getTableOccupancySummary } from '@/lib/table-utils';
 
 // 9 Primary Modules
 import { BillingModule } from '@/components/modules/billing/BillingModule';
@@ -120,9 +120,11 @@ export default function RestroFlowMain() {
             const tNum = normalizeTableNumber(first.tableNumber || first.tableId) || first.tableNumber || 'Takeaway';
             const totalItemsCount = first.items.reduce((sum, it) => sum + (it.quantity || 1), 0);
             const guestLabel = first.customerName ? `${first.customerName} • ` : '';
+            const latestState = restroStore.getState();
+            const occ = getTableOccupancySummary(latestState.tables, latestState.orders);
             restroStore.showNotification(
               `🔔 New Live Order: Table ${tNum}`,
-              `${guestLabel}Order #${first.orderNumber} (${totalItemsCount} items • ₹${first.finalTotal.toFixed(2)})`,
+              `${guestLabel}Order #${first.orderNumber} (${totalItemsCount} items • ₹${first.finalTotal.toFixed(2)}) • ${occ.occupiedCount}/${occ.totalTables} tables occupied`,
               'success'
             );
 

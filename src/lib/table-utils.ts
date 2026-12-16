@@ -83,3 +83,47 @@ export function isOrderForTable(
 
   return false;
 }
+
+export interface TableOccupancySummary {
+  totalTables: number;
+  occupiedCount: number;
+  availableCount: number;
+  occupiedTables: Table[];
+  availableTables: Table[];
+  occupiedNumbers: string[];
+}
+
+/**
+ * Computes real-time table occupancy across all tables from active orders and table status.
+ */
+export function getTableOccupancySummary(tables: Table[], orders: Order[]): TableOccupancySummary {
+  const activeTableOrders = orders.filter(
+    (o) =>
+      o.status !== 'PAID' &&
+      o.status !== 'COMPLETED' &&
+      o.status !== 'CANCELLED' &&
+      (o.orderType === 'DINE_IN' || o.orderType === 'QR_ORDER')
+  );
+
+  const occupiedTables: Table[] = [];
+  const availableTables: Table[] = [];
+
+  for (const tbl of tables) {
+    const hasActiveOrder = activeTableOrders.some((o) => isOrderForTable(o, tbl));
+    const isMarkedOccupied = tbl.status === 'OCCUPIED' || tbl.status === 'BILL_PRINTED';
+    if (hasActiveOrder || isMarkedOccupied) {
+      occupiedTables.push(tbl);
+    } else {
+      availableTables.push(tbl);
+    }
+  }
+
+  return {
+    totalTables: tables.length,
+    occupiedCount: occupiedTables.length,
+    availableCount: availableTables.length,
+    occupiedTables,
+    availableTables,
+    occupiedNumbers: occupiedTables.map((t) => t.number),
+  };
+}

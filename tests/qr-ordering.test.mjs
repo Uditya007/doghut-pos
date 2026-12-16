@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildFallbackTable,
+  getTableOccupancySummary,
   isOrderForTable,
   normalizeTableNumber,
   resolveTableFromParam,
@@ -110,4 +111,19 @@ test('Table normalization and strict per-table isolation across T1..T10', () => 
   assert.equal(isOrderForTable(takeaway, tables[1]), false);
   assert.equal(isOrderForTable(corruptTableNumber, tables[0]), false);
   assert.equal(isOrderForTable(corruptTableNumber, tables[1]), true);
+
+  // Occupied tables counter across T1..T10
+  const emptyOcc = getTableOccupancySummary(tables, []);
+  assert.equal(emptyOcc.occupiedCount, 0);
+  assert.equal(emptyOcc.availableCount, 10);
+
+  const liveOrders = [
+    { orderType: 'QR_ORDER', status: 'PLACED', tableId: 'tbl-02', tableNumber: 'T2' },
+    { orderType: 'DINE_IN', status: 'KITCHEN_PREPARING', tableId: 'tbl-05', tableNumber: 'T5' },
+    { orderType: 'QR_ORDER', status: 'COMPLETED', tableId: 'tbl-01', tableNumber: 'T1' },
+  ];
+  const occ = getTableOccupancySummary(tables, liveOrders);
+  assert.equal(occ.occupiedCount, 2);
+  assert.equal(occ.availableCount, 8);
+  assert.deepEqual(occ.occupiedNumbers, ['T2', 'T5']);
 });
