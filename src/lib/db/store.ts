@@ -42,6 +42,19 @@ export interface AppState {
 }
 
 const STORAGE_KEY = 'RESTROFLOW_SYSTEM_STATE_V4';
+const LEGACY_MOCK_INVENTORY_IDS = new Set([
+  'inv-01',
+  'inv-02',
+  'inv-03',
+  'inv-04',
+  'inv-05',
+  'inv-06',
+  'inv-07',
+  'inv-08',
+]);
+
+const LEGACY_MOCK_RECIPE_IDS = new Set(['rec-01', 'rec-02', 'rec-03']);
+
 const LEGACY_MOCK_ORDER_IDS = new Set([
   'ord-qr-1794919536194',
   'ord-live-01',
@@ -120,6 +133,15 @@ class Store {
               return t;
             });
           }
+          if (parsed.inventory && Array.isArray(parsed.inventory)) {
+            parsed.inventory = parsed.inventory.filter((it: any) => !LEGACY_MOCK_INVENTORY_IDS.has(it.id));
+          }
+          if (parsed.recipes && Array.isArray(parsed.recipes)) {
+            parsed.recipes = parsed.recipes.filter((r: any) => !LEGACY_MOCK_RECIPE_IDS.has(r.id));
+          }
+          if (parsed.purchaseOrders && Array.isArray(parsed.purchaseOrders)) {
+            parsed.purchaseOrders = parsed.purchaseOrders.filter((po: any) => po.id !== 'po-1001');
+          }
           return {
             ...parsed,
             isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -143,27 +165,7 @@ class Store {
       inventory: INITIAL_INVENTORY_ITEMS,
       recipes: INITIAL_RECIPES,
       suppliers: INITIAL_SUPPLIERS,
-      purchaseOrders: [
-        {
-          id: 'po-1001',
-          outletId: 'out-indiranagar-01',
-          poNumber: 'PO-2026-081',
-          supplierId: 'sup-01',
-          supplierName: 'Fresh Farms Poultry & Meats',
-          items: [
-            { inventoryItemId: 'inv-01', itemName: 'Fresh Boneless Chicken Breast', quantityOrdered: 30, quantityReceived: 30, unit: 'KG', unitRate: 240, gstRate: 0, totalAmount: 7200 }
-          ],
-          subtotal: 7200,
-          taxAmount: 0,
-          grandTotal: 7200,
-          status: 'GRN_RECEIVED',
-          expectedDeliveryDate: '2026-11-16',
-          createdDate: '2026-11-15T10:00:00.000Z',
-          grnNumber: 'GRN-2026-054',
-          supplierInvoiceNo: 'INV-FF-8841',
-          paymentStatus: 'PAID',
-        },
-      ],
+      purchaseOrders: [],
       customers: INITIAL_CUSTOMERS,
       orders: INITIAL_ORDERS,
       currentShift: INITIAL_SHIFT,
@@ -715,6 +717,66 @@ class Store {
 
     this.logAudit('STOCK_ADJUSTED', 'Inventory', itemId, `Adjusted ${itemFoundName} by ${changeQty} (${type}: ${reason})`);
     this.showNotification('Stock Updated', `${itemFoundName} updated. Reason: ${reason}`, 'info');
+    this.persist();
+  }
+
+  public addInventoryItem(
+    input: Omit<InventoryItem, 'id' | 'outletId' | 'lastUpdated'>
+  ): InventoryItem {
+    const newItem: InventoryItem = {
+      ...input,
+      id: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      outletId: this.state.currentOutletId,
+      lastUpdated: new Date().toISOString(),
+    };
+
+    this.state = {
+      ...this.state,
+      inventory: [newItem, ...this.state.inventory],
+    };
+
+    this.logAudit(
+      'STOCK_ITEM_ADDED',
+      'Inventory',
+      newItem.id,
+      `Added stock item ${newItem.name} (${newItem.currentStock} ${newItem.unit})`
+    );
+    this.showNotification(
+      'Stock Item Added',
+      `${newItem.name} (${newItem.currentStock} ${newItem.unit}) added to inventory.`,
+      'success'
+    );
+    this.persist();
+    return newItem;
+  }
+
+  public removeInventoryItem(itemId: string) {
+    const target = this.state.inventory.find((i) => i.id === itemId);
+    if (!target) return;
+
+    this.state = {
+      ...this.state,
+      inventory: this.state.inventory.filter((i) => i.id !== itemId),
+      recipes: this.state.recipes.map((rec) => ({
+        ...rec,
+        ingredients: rec.ingredients.filter((ing) => ing.inventoryItemId !== itemId),
+      })),
+    };
+
+    this.logAudit('STOCK_ITEM_REMOVED', 'Inventory', itemId, `Removed stock item ${target.name}`);
+    this.showNotification('Stock Item Removed', `${target.name} removed from stock.`, 'warn');
+    this.persist();
+  }
+
+  public clearAllInventory() {
+    if (this.state.inventory.length === 0) return;
+    const count = this.state.inventory.length;
+    this.state = {
+      ...this.state,
+      inventory: [],
+    };
+    this.logAudit('STOCK_CLEARED', 'Inventory', 'all', `Removed all ${count} stock items`);
+    this.showNotification('All Stock Cleared', `Removed ${count} items from stock.`, 'warn');
     this.persist();
   }
 

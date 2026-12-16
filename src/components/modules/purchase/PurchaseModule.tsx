@@ -49,6 +49,14 @@ export const PurchaseModule: React.FC = () => {
   const handleCreateMockPO = () => {
     const supplier = suppliers[0];
     const invItem = inventory[0];
+    if (!supplier || !invItem) {
+      restroStore.showNotification(
+        'No Stock Item Available',
+        'Please add a stock item in Stock Master before raising a Purchase Order.',
+        'warn'
+      );
+      return;
+    }
     const newPO: PurchaseOrder = {
       id: `po-${Date.now()}`,
       outletId: currentOutletId,
