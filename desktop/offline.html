@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DoGhut POS — Reconnecting</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #f5f0e8;
+      color: #5c040e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #fdfbf7;
+      border: 1.5px solid #dcb7bc;
+      border-radius: 28px;
+      padding: 32px 28px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(92, 4, 14, 0.1);
+    }
+    .badge {
+      display: inline-block;
+      background: #5c040e;
+      color: #f5f0e8;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    p {
+      margin: 0 0 22px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #7b3a41;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    .primary {
+      background: #5c040e;
+      color: #f5f0e8;
+    }
+    .secondary {
+      background: #efe6da;
+      color: #5c040e;
+      border: 1px solid #dcb7bc;
+    }
+    .status {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #8f5b60;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">दोghut POS Desktop</div>
+    <h1>POS Server Unreachable</h1>
+    <p id="desc">
+      Could not connect to the POS endpoint right now. The desktop app will automatically retry in <strong id="countdown">5</strong>s.
+    </p>
+    <div class="actions">
+      <button class="primary" onclick="retryNow()">Retry Connection Now</button>
+      <button class="secondary" onclick="switchToLocal()">Use Local Server (http://localhost:3000)</button>
+      <button class="secondary" onclick="switchToCloud()">Use Live Cloud POS (doghut-pos.vercel.app)</button>
+    </div>
+    <div class="status" id="statusText">Checking network availability...</div>
+  </div>
+
+  <script>
+    let seconds = 5;
+    const countdownEl = document.getElementById('countdown');
+    const statusEl = document.getElementById('statusText');
+
+    async function retryNow() {
+      statusEl.textContent = 'Reconnecting to POS...';
+      if (window.doghutDesktop?.retryMainUrl) {
+        await window.doghutDesktop.retryMainUrl();
+      } else {
+        location.reload();
+      }
+    }
+
+    async function switchToLocal() {
+      statusEl.textContent = 'Switching to local POS server (localhost:3000)...';
+      await window.doghutDesktop?.switchTargetMode('local');
+    }
+
+    async function switchToCloud() {
+      statusEl.textContent = 'Switching to Live Cloud POS (doghut-pos.vercel.app)...';
+      await window.doghutDesktop?.switchTargetMode('cloud');
+    }
+
+    setInterval(() => {
+      seconds -= 1;
+      if (seconds <= 0) {
+        seconds = 5;
+        retryNow();
+      }
+      countdownEl.textContent = String(seconds);
+    }, 1000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+{
+  "name": "doghut-pos-desktop",
+  "version": "1.0.0",
+  "description": "DoGhut POS Standalone Windows Desktop Application",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.doghut.pos",
+    "productName": "DoGhut POS",
+    "copyright": "Copyright (c) 2026 DoGhut",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "assets/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DoGhut POS",
+      "artifactName": "DoGhut-POS-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "DoGhut-POS-Portable-${version}.exe"
+    }
+  }
+}

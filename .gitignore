@@ -43,3 +43,7 @@ next-env.d.ts
 # local runtime data
 /data/
 
+# windows desktop packaging artifacts & electron deps
+desktop/node_modules/
+desktop/dist/
+

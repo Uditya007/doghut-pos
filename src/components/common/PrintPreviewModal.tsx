@@ -6,6 +6,11 @@ import { Order, KOT } from '@/types';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { generateThermalInvoiceHTML, generateKOTPrintHTML } from '@/lib/hardware/print-engine';
 
+interface DesktopBridge {
+  isDesktop?: boolean;
+  printHtml?: (html: string, options?: { silent?: boolean }) => Promise<{ ok: boolean; error?: string | null; silent?: boolean }>;
+}
+
 interface PrintPreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -65,6 +70,26 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
     if (!contentHtml) return;
     const fullDoc = buildPrintableDocument(contentHtml);
+
+    const desktopBridge = (typeof window !== 'undefined'
+      ? (window as unknown as { doghutDesktop?: DesktopBridge }).doghutDesktop
+      : undefined);
+
+    if (desktopBridge?.isDesktop && typeof desktopBridge.printHtml === 'function') {
+      desktopBridge
+        .printHtml(fullDoc)
+        .then((res) => {
+          if (res?.ok) {
+            setPrintStatus(res.silent ? 'Printed directly on POS printer' : 'Sent to Windows POS printer');
+          } else {
+            setPrintStatus(res?.error ? `Print cancelled (${res.error})` : 'Print cancelled');
+          }
+        })
+        .catch(() => {
+          setPrintStatus('Desktop printer unavailable');
+        });
+      return;
+    }
 
     // Prefer hidden iframe so browser popup blockers don't block POS thermal printing
     try {
