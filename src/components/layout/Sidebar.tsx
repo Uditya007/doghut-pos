@@ -16,7 +16,8 @@ import {
   Settings,
   User,
   Menu,
-  X
+  X,
+  Lock
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 
@@ -39,6 +40,7 @@ interface SidebarProps {
   onSelectModule: (module: ActiveModule) => void;
   onOpenTableModal?: () => void;
   onOpenProfileModal?: () => void;
+  onLockTerminal?: () => void;
 }
 
 interface NavItem {
@@ -53,7 +55,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeModule, 
   onSelectModule,
   onOpenTableModal,
-  onOpenProfileModal
+  onOpenProfileModal,
+  onLockTerminal
 }) => {
   const { offlineQueue } = useRestroStore();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
@@ -141,19 +144,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
           })}
         </nav>
 
-        {/* Bottom Shift / Operator Button (No profile picture) */}
-        <div className="pt-3 border-t border-[#f5f0e8]/15 w-full flex flex-col items-center">
+        {/* Bottom Shift & Lock Controls */}
+        <div className="pt-2.5 border-t border-[#f5f0e8]/15 w-full flex flex-col items-center gap-1">
           <button 
             type="button"
             onClick={() => {
               if (onOpenProfileModal) onOpenProfileModal();
               else onSelectModule('saas-admin');
             }}
-            className="w-[66px] py-2 rounded-2xl flex flex-col items-center justify-center gap-1 text-[#f5f0e8]/80 hover:text-[#f5f0e8] hover:bg-[#f5f0e8]/10 transition-colors cursor-pointer"
+            className="w-[66px] py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 text-[#f5f0e8]/80 hover:text-[#f5f0e8] hover:bg-[#f5f0e8]/10 transition-colors cursor-pointer"
           >
-            <User className="w-5 h-5" />
+            <User className="w-4 h-4" />
             <span className="text-[10px] font-medium leading-none">Shift</span>
           </button>
+          {onLockTerminal && (
+            <button
+              type="button"
+              onClick={onLockTerminal}
+              title="Lock POS / Switch Staff Login"
+              className="w-[66px] py-1.5 rounded-2xl flex flex-col items-center justify-center gap-1 text-amber-200 hover:text-amber-100 hover:bg-[#f5f0e8]/10 transition-colors cursor-pointer"
+            >
+              <Lock className="w-4 h-4" />
+              <span className="text-[10px] font-bold leading-none">Lock</span>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -248,6 +262,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <User className="w-5 h-5" />
                 <span>Shift</span>
               </button>
+              {onLockTerminal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMoreOpen(false);
+                    onLockTerminal();
+                  }}
+                  className="p-3 rounded-2xl border bg-[#5c040e] text-[#f5f0e8] border-[#5c040e] flex flex-col items-center justify-center gap-1.5 text-xs font-bold cursor-pointer"
+                >
+                  <Lock className="w-5 h-5" />
+                  <span>Lock POS</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

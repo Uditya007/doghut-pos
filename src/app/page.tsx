@@ -25,17 +25,43 @@ import { CaptainModule } from '@/components/modules/captain/CaptainModule';
 import { SaasAdminModule } from '@/components/modules/saas-admin/SaasAdminModule';
 
 import { playOrderBellSound, playWaiterCallSound, unlockAudio } from '@/lib/hardware/sound-effects';
-import { Order, Table } from '@/types';
+import { Order, Table, User } from '@/types';
+import { PosLoginScreen } from '@/components/auth/PosLoginScreen';
+import {
+  clearPosAuthUserId,
+  getStoredPosAuthUserId,
+  savePosAuthUserId,
+} from '@/lib/pos-auth';
 
 export default function RestroFlowMain() {
   const [activeModule, setActiveModule] = useState<ActiveModule>('billing');
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
-  const { notification } = useRestroStore();
+  const [authenticatedUserId, setAuthenticatedUserId] = useState<string | null>(null);
+  const { notification, users, currentUser } = useRestroStore();
 
   React.useEffect(() => {
     setIsMounted(true);
+    const savedId = getStoredPosAuthUserId();
+    if (savedId && users.some((u) => u.id === savedId)) {
+      setAuthenticatedUserId(savedId);
+      if (currentUser.id !== savedId) {
+        restroStore.switchUser(savedId);
+      }
+    }
   }, []);
+
+  const handleLoginSuccess = (user: User, rememberTerminal: boolean) => {
+    savePosAuthUserId(user.id, rememberTerminal);
+    restroStore.switchUser(user.id);
+    setAuthenticatedUserId(user.id);
+    setActiveModule(user.role === 'KITCHEN_STAFF' ? 'kds' : 'billing');
+  };
+
+  const handleLockTerminal = () => {
+    clearPosAuthUserId();
+    setAuthenticatedUserId(null);
+  };
 
   // Real-time bidirectional synchronization with server API (catches orders from mobile phones)
   React.useEffect(() => {
@@ -224,6 +250,16 @@ export default function RestroFlowMain() {
     );
   }
 
+  if (!authenticatedUserId) {
+    return (
+      <PosLoginScreen
+        users={users}
+        defaultUserId={currentUser?.id}
+        onLoginSuccess={handleLoginSuccess}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col md:flex-row min-h-dvh md:h-dvh w-full overflow-x-hidden md:overflow-hidden bg-[#f5f0e8] font-sans antialiased text-[#5c040e]">
       {/* 1. Persistent Left Navigation Sidebar (Desktop) & Bottom Bar (Mobile) */}
@@ -231,6 +267,7 @@ export default function RestroFlowMain() {
         activeModule={activeModule} 
         onSelectModule={setActiveModule}
         onOpenProfileModal={() => setIsShiftModalOpen(true)}
+        onLockTerminal={handleLockTerminal}
       />
 
       {/* 2. Main Content Workspace */}
@@ -240,21 +277,33 @@ export default function RestroFlowMain() {
           <div className="md:hidden bg-[#5c040e] text-[#f5f0e8] px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-[#42030a] shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <img src="/doghut-logo-transparent.png" alt="दोghut" className="h-7 w-auto object-contain shrink-0" />
-              <span className="text-xs font-bold tracking-wide truncate">दोghut POS</span>
+              <span className="text-xs font-bold tracking-wide truncate">{currentUser.name}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsShiftModalOpen(true)}
-              className="px-2.5 py-1 rounded-full bg-[#f5f0e8]/15 border border-[#f5f0e8]/25 text-[11px] font-bold whitespace-nowrap"
-            >
-              Shift &amp; Register
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsShiftModalOpen(true)}
+                className="px-2.5 py-1 rounded-full bg-[#f5f0e8]/15 border border-[#f5f0e8]/25 text-[11px] font-bold whitespace-nowrap"
+              >
+                Shift
+              </button>
+              <button
+                type="button"
+                onClick={handleLockTerminal}
+                className="px-2.5 py-1 rounded-full bg-amber-300 text-[#5c040e] text-[11px] font-extrabold whitespace-nowrap"
+              >
+                Lock
+              </button>
+            </div>
           </div>
         )}
 
         {/* Show Top Header for non-billing modules */}
         {activeModule !== 'billing' && (
-          <Header onOpenShiftModal={() => setIsShiftModalOpen(true)} />
+          <Header
+            onOpenShiftModal={() => setIsShiftModalOpen(true)}
+            onLockTerminal={handleLockTerminal}
+          />
         )}
 
         {/* Global Toast Alert Notification with Click-to-Play Audio */}

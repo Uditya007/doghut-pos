@@ -9,7 +9,8 @@ import {
   ChevronDown, 
   Coins, 
   AlertCircle,
-  ChefHat
+  ChefHat,
+  Lock
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
@@ -18,9 +19,10 @@ import { getTableOccupancySummary } from '@/lib/table-utils';
 interface HeaderProps {
   onOpenShiftModal: () => void;
   onQuickNewOrder?: () => void;
+  onLockTerminal?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
+export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal, onLockTerminal }) => {
   const { outlets, currentOutletId, currentUser, users, isOnline, offlineQueue, currentShift, inventory, tables, orders } = useRestroStore();
   const [showOutletDropdown, setShowOutletDropdown] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
@@ -193,6 +195,21 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
                   </div>
                 </button>
               ))}
+              {onLockTerminal && (
+                <div className="mt-1 pt-1 border-t border-[#efe6da] px-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowUserDropdown(false);
+                      onLockTerminal();
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Lock POS / Sign Out</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
