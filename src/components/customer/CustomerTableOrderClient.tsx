@@ -28,6 +28,7 @@ import { restroStore } from '@/lib/db/store';
 import { Product, OrderItem, Order, Table } from '@/types';
 import { calculateOrderFinancials } from '@/lib/financial-engine';
 import { buildFallbackTable, normalizeTableNumber, resolveTableFromParam } from '@/lib/table-utils';
+import { playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
 
 const GUEST_STORAGE_KEY = 'doghut_guest_profile_v1';
 
@@ -120,10 +121,71 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
   const [selectedModifiers, setSelectedModifiers] = useState<Array<{ groupId: string; optionId: string; name: string; price: number }>>([]);
   const [itemNote, setItemNote] = useState('');
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+  const [readyAlertOrder, setReadyAlertOrder] = useState<Order | null>(null);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderSubmitError, setOrderSubmitError] = useState<string | null>(null);
   const [callWaiterSent, setCallWaiterSent] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const orderStorageKey = `doghut_active_order_${canonicalTableNumber}`;
+
+  // Restore active order for this table and poll server every 2s for live Kitchen updates
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(orderStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Order;
+        if (parsed?.id && parsed.status !== 'COMPLETED' && parsed.status !== 'CANCELLED' && parsed.status !== 'PAID') {
+          setPlacedOrder(parsed);
+        }
+      }
+    } catch {}
+  }, [orderStorageKey]);
+
+  useEffect(() => {
+    if (!placedOrder?.id) return;
+    if (placedOrder.status === 'COMPLETED' || placedOrder.status === 'CANCELLED' || placedOrder.status === 'PAID') {
+      return;
+    }
+
+    let isCancelled = false;
+    const pollOrderStatus = async () => {
+      try {
+        const res = await fetch(`/api/orders?ts=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok || isCancelled) return;
+        const data = await res.json();
+        if (!Array.isArray(data.orders) || isCancelled) return;
+
+        const latest: Order | undefined = data.orders.find((o: Order) => o.id === placedOrder.id);
+        if (!latest) return;
+
+        if (latest.status !== placedOrder.status || latest.updatedAt !== placedOrder.updatedAt) {
+          if (placedOrder.status !== 'READY' && latest.status === 'READY') {
+            playOrderBellSound();
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+              navigator.vibrate([250, 120, 250]);
+            }
+            setReadyAlertOrder(latest);
+          }
+
+          setPlacedOrder(latest);
+          try {
+            if (latest.status === 'COMPLETED' || latest.status === 'CANCELLED' || latest.status === 'PAID') {
+              localStorage.removeItem(orderStorageKey);
+            } else {
+              localStorage.setItem(orderStorageKey, JSON.stringify(latest));
+            }
+          } catch {}
+        }
+      } catch {}
+    };
+
+    pollOrderStatus();
+    const interval = setInterval(pollOrderStatus, 2000);
+    return () => {
+      isCancelled = true;
+      clearInterval(interval);
+    };
+  }, [placedOrder?.id, placedOrder?.status, placedOrder?.updatedAt, orderStorageKey]);
 
   const cartFinancials = useMemo(
     () =>
@@ -413,6 +475,7 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
       return;
     }
 
+    unlockAudio();
     setOrderSubmitError(null);
     setIsSubmittingOrder(true);
 
@@ -474,6 +537,10 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
       };
 
       setPlacedOrder(updatedWithKot);
+      setReadyAlertOrder(null);
+      try {
+        localStorage.setItem(orderStorageKey, JSON.stringify(updatedWithKot));
+      } catch {}
       setCart([]);
       setIsCartOpen(false);
     } catch (err: any) {
@@ -563,20 +630,102 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
           </div>
         )}
 
-        {/* Placed Order Banner if recently placed */}
+        {/* Ready Notification Popup Card when Kitchen finishes order */}
+        {readyAlertOrder && (
+          <div className="p-4 rounded-2xl bg-emerald-600 text-white border-2 border-emerald-200 shadow-lg flex items-start justify-between gap-3 animate-in slide-in-from-top-3 duration-300">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Sparkles className="w-5 h-5 text-amber-200 shrink-0 mt-0.5 animate-pulse" />
+              <div className="min-w-0">
+                <div className="text-sm font-black">Your Order Is Ready!</div>
+                <p className="text-xs text-emerald-50 mt-0.5 leading-snug">
+                  Order #{readyAlertOrder.orderNumber} for Table {displayTableNumber} is freshly prepared and on its way to you.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReadyAlertOrder(null)}
+              aria-label="Dismiss ready notification"
+              className="p-1 rounded-full hover:bg-emerald-500 text-white shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Placed Order Live Tracker Banner */}
         {placedOrder && (
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#5c040e] border border-[#f5f0e8]/20 text-[#f5f0e8] space-y-2 shadow-md animate-in slide-in-from-top-4 duration-300">
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#5c040e] border border-[#f5f0e8]/20 text-[#f5f0e8] space-y-2.5 shadow-md animate-in slide-in-from-top-4 duration-300">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0" />
-                <span className="font-bold text-sm truncate">Order #{placedOrder.orderNumber} Sent to POS!</span>
+                <CheckCircle2
+                  className={`w-5 h-5 shrink-0 ${
+                    placedOrder.status === 'READY' || placedOrder.status === 'SERVED'
+                      ? 'text-emerald-300'
+                      : 'text-amber-300'
+                  }`}
+                />
+                <span className="font-bold text-sm truncate">Order #{placedOrder.orderNumber}</span>
               </div>
-              <span className="text-[11px] leading-none px-2.5 py-1 rounded-full bg-[#f5f0e8] font-bold text-[#5c040e] whitespace-nowrap shrink-0">
-                In Kitchen
+              <span
+                className={`text-[11px] leading-none px-2.5 py-1 rounded-full font-bold whitespace-nowrap shrink-0 ${
+                  placedOrder.status === 'READY'
+                    ? 'bg-emerald-400 text-[#052e16]'
+                    : placedOrder.status === 'SERVED' || placedOrder.status === 'COMPLETED'
+                    ? 'bg-emerald-200 text-[#052e16]'
+                    : 'bg-[#f5f0e8] text-[#5c040e]'
+                }`}
+              >
+                {placedOrder.status === 'READY'
+                  ? '✨ Ready to Serve!'
+                  : placedOrder.status === 'SERVED'
+                  ? 'Served'
+                  : placedOrder.status === 'COMPLETED' || placedOrder.status === 'PAID'
+                  ? 'Paid & Completed'
+                  : placedOrder.status === 'KITCHEN_PREPARING'
+                  ? 'Preparing in Kitchen'
+                  : 'Order Received'}
               </span>
             </div>
-            <p className="text-xs text-[#f5f0e8]/80 leading-relaxed">
-              Your order was received on Table {displayTableNumber}&apos;s billing terminal and sent to the kitchen.
+
+            {/* 3-Step Live Kitchen Progress */}
+            {placedOrder.status !== 'CANCELLED' && (
+              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold text-center">
+                <div className="py-1 px-1.5 rounded-lg bg-[#f5f0e8]/20 text-[#f5f0e8]">
+                  1. Received
+                </div>
+                <div
+                  className={`py-1 px-1.5 rounded-lg ${
+                    placedOrder.status === 'KITCHEN_PREPARING' ||
+                    placedOrder.status === 'READY' ||
+                    placedOrder.status === 'SERVED' ||
+                    placedOrder.status === 'COMPLETED'
+                      ? 'bg-amber-300 text-[#5c040e]'
+                      : 'bg-[#f5f0e8]/10 text-[#f5f0e8]/60'
+                  }`}
+                >
+                  2. Preparing
+                </div>
+                <div
+                  className={`py-1 px-1.5 rounded-lg ${
+                    placedOrder.status === 'READY' ||
+                    placedOrder.status === 'SERVED' ||
+                    placedOrder.status === 'COMPLETED'
+                      ? 'bg-emerald-400 text-[#052e16]'
+                      : 'bg-[#f5f0e8]/10 text-[#f5f0e8]/60'
+                  }`}
+                >
+                  3. Ready
+                </div>
+              </div>
+            )}
+
+            <p className="text-xs text-[#f5f0e8]/85 leading-relaxed">
+              {placedOrder.status === 'READY'
+                ? `Your order is ready! Freshly prepared for Table ${displayTableNumber}.`
+                : placedOrder.status === 'SERVED'
+                ? `Enjoy your order at Table ${displayTableNumber}!`
+                : `Your order was received on Table ${displayTableNumber} and sent to the kitchen. This page updates automatically when ready.`}
             </p>
             <div className="flex items-center justify-between text-xs font-semibold pt-2 border-t border-[#f5f0e8]/15 tabular-nums">
               <span>{placedOrder.items.length} items ordered</span>

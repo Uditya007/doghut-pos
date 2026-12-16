@@ -8,7 +8,8 @@ import {
   Search, 
   ChevronDown, 
   Coins, 
-  AlertCircle 
+  AlertCircle,
+  ChefHat
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
@@ -89,6 +90,18 @@ export const Header: React.FC<HeaderProps> = ({ onOpenShiftModal }) => {
 
       {/* Right Controls */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Open Dedicated Kitchen Staff Portal */}
+        <a
+          href="/kitchen"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open Standalone Kitchen Staff Portal (/kitchen)"
+          className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#f6e8ea] hover:bg-[#ebd6d9] border border-[#dcb7bc] text-[#5c040e] text-xs font-bold transition-colors"
+        >
+          <ChefHat className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden md:inline">Kitchen Portal</span>
+        </a>
+
         {/* Offline / Online status indicator */}
         <button
           onClick={handleToggleOnline}

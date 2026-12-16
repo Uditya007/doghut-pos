@@ -131,6 +131,23 @@ function buildAppMenu() {
           label: 'Open Customer Portal (Table 1) in Browser',
           click: () => shell.openExternal(`${getTargetUrl().replace(/\/$/, '')}/order/T-1`),
         },
+        {
+          label: 'Open Kitchen Staff Portal (/kitchen) in Browser',
+          click: () => shell.openExternal(`${getTargetUrl().replace(/\/$/, '')}/kitchen`),
+        },
+        { type: 'separator' },
+        {
+          label: 'View POS Billing Terminal (/)',
+          click: () => loadTargetInWindow(),
+        },
+        {
+          label: 'View Kitchen Staff Display (/kitchen)',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.loadURL(`${getTargetUrl().replace(/\/$/, '')}/kitchen`).catch(() => {});
+            }
+          },
+        },
       ],
     },
     {

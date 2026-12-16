@@ -86,7 +86,17 @@ export default function RestroFlowMain() {
             const serverTs = new Date(serverOrd.updatedAt || 0).getTime();
             const localTs = new Date(existing.updatedAt || 0).getTime();
             if (serverTs > localTs) {
+              const becameReady = existing.status !== 'READY' && serverOrd.status === 'READY';
               restroStore.saveOrder(serverOrd, { fromServer: true });
+              if (becameReady) {
+                playOrderBellSound();
+                const tblLabel = normalizeTableNumber(serverOrd.tableNumber || serverOrd.tableId) || serverOrd.tableNumber || serverOrd.orderType;
+                restroStore.showNotification(
+                  `🍽️ Order Ready: Table ${tblLabel}`,
+                  `Order #${serverOrd.orderNumber} is ready in the kitchen for serving.`,
+                  'success'
+                );
+              }
             }
           });
 

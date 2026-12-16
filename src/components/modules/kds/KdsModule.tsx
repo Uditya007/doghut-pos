@@ -78,6 +78,15 @@ export const KdsModule: React.FC = () => {
           <div className="text-xs px-3.5 py-1.5 rounded-xl bg-[#f6e8ea] border border-[#dcb7bc] text-[#5c040e] font-bold">
             {kitchenOrders.length} Active Tickets
           </div>
+
+          <a
+            href="/kitchen"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs px-3.5 py-1.5 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] font-bold transition-colors"
+          >
+            Open Kitchen Portal (/kitchen)
+          </a>
         </div>
       </div>
 
