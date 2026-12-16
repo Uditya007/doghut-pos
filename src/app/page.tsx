@@ -100,12 +100,21 @@ export default function RestroFlowMain() {
               restroStore.saveOrder(serverOrd, { fromServer: true });
               if (becameReady) {
                 playOrderBellSound();
-                const tblLabel = normalizeTableNumber(serverOrd.tableNumber || serverOrd.tableId) || serverOrd.tableNumber || serverOrd.orderType;
+                if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                  navigator.vibrate([200, 100, 200]);
+                }
+                const targetLabel =
+                  serverOrd.tableNumber || serverOrd.tableId
+                    ? `Table ${normalizeTableNumber(serverOrd.tableNumber || serverOrd.tableId) || serverOrd.tableNumber}`
+                    : `${serverOrd.orderType === 'COUNTER' ? 'Counter' : serverOrd.orderType} #${serverOrd.orderNumber}`;
                 restroStore.showNotification(
-                  `🍽️ Order Ready: Table ${tblLabel}`,
-                  `Order #${serverOrd.orderNumber} is ready in the kitchen for serving.`,
+                  `🍽️ Food Ready: ${targetLabel}`,
+                  `${serverOrd.customerName ? `${serverOrd.customerName} • ` : ''}Order #${serverOrd.orderNumber} is ready for pickup/serving!`,
                   'success'
                 );
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new CustomEvent('RESTRO_ORDER_READY', { detail: serverOrd }));
+                }
               }
             }
           });

@@ -170,7 +170,7 @@ export default function KitchenPortalClient() {
   const handleMarkServed = async (order: Order) => {
     const updated: Order = {
       ...order,
-      status: 'SERVED',
+      status: order.isPaid ? 'COMPLETED' : 'SERVED',
       items: order.items.map((it) => ({ ...it, status: 'SERVED' })),
       updatedAt: new Date().toISOString(),
     };
@@ -425,6 +425,11 @@ export default function KitchenPortalClient() {
                         {ord.orderType === 'QR_ORDER' && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                             QR Order
+                          </span>
+                        )}
+                        {ord.isPaid && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
+                            PAID
                           </span>
                         )}
                       </div>

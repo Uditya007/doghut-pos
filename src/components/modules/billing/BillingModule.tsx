@@ -15,7 +15,9 @@ import {
   QrCode,
   Bell,
   Trash2,
-  X
+  X,
+  Sparkles,
+  Send
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
@@ -80,7 +82,7 @@ export const BillingModule: React.FC = () => {
   const [billDiscountValue, setBillDiscountValue] = useState<number>(0);
   const [audioStatus, setAudioStatus] = useState<'ready' | 'tested'>('ready');
 
-  // Automatically switch to whichever table placed a live order
+  // Automatically switch to whichever table placed a live order & unlock ready alerts
   useEffect(() => {
     const handleNewOrder = (e: any) => {
       const ord: Order = e.detail;
@@ -95,8 +97,16 @@ export const BillingModule: React.FC = () => {
       }
     };
 
+    const handleOrderReady = () => {
+      setShowRunningOrders(true);
+    };
+
     window.addEventListener('RESTRO_NEW_ORDER', handleNewOrder);
-    return () => window.removeEventListener('RESTRO_NEW_ORDER', handleNewOrder);
+    window.addEventListener('RESTRO_ORDER_READY', handleOrderReady);
+    return () => {
+      window.removeEventListener('RESTRO_NEW_ORDER', handleNewOrder);
+      window.removeEventListener('RESTRO_ORDER_READY', handleOrderReady);
+    };
   }, []);
 
   // Auto-purge any corrupted consolidated orders or legacy mock orders from browser memory
@@ -122,12 +132,18 @@ export const BillingModule: React.FC = () => {
     }
   }, [orders]);
 
-  // All currently running orders across all tables & types
+  // All currently running orders across all tables & types (including paid Counter/Takeaway still cooking in Kitchen)
   const runningOrders = useMemo(() => {
     return orders
       .filter((o) => o.status !== 'PAID' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED')
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [orders]);
+
+  // Orders marked READY by Kitchen awaiting pickup / serving
+  const readyOrders = useMemo(
+    () => runningOrders.filter((o) => o.status === 'READY'),
+    [runningOrders]
+  );
 
   const portalRunningOrders = useMemo(
     () => runningOrders.filter((o) => o.orderType === 'QR_ORDER'),
@@ -182,8 +198,8 @@ export const BillingModule: React.FC = () => {
       );
       return matchingOrders[0] || null;
     } else {
-      const matching = runningOrders.filter((o) => o.orderType === activeOrderType);
-      return matching[0] || null;
+      // Counter / Takeaway starts fresh for each customer unless explicitly selected from Running Orders
+      return null;
     }
   }, [runningOrders, selectedTable, activeOrderType, selectedOrderId]);
 
@@ -404,12 +420,14 @@ export const BillingModule: React.FC = () => {
     }
   };
 
-  // Fire KOT to Kitchen and return the saved order
-  const handleFireKOT = (): Order | null => {
+  // Fire KOT / Place Order directly to Kitchen and return the saved order
+  const handleFireKOT = (options?: { resetCounterCart?: boolean }): Order | null => {
     if (currentItems.length === 0) return null;
 
     if (!activeOrder) {
-      const newOrderNum = `ORD-${Date.now().toString().slice(-4)}`;
+      const prefix =
+        activeOrderType === 'COUNTER' ? 'CTR' : activeOrderType === 'TAKEAWAY' ? 'TKW' : 'ORD';
+      const newOrderNum = `${prefix}-${Date.now().toString().slice(-4)}`;
       const orderToSave: Order = {
         id: `ord-${Date.now()}`,
         outletId: currentOutletId,
@@ -445,13 +463,68 @@ export const BillingModule: React.FC = () => {
       const saved = restroStore.saveOrder(orderToSave);
       setDraftItems([]);
       setDraftGuestName('');
-      setSelectedOrderId(saved.id);
-      restroStore.fireKOT(saved.id);
-      return restroStore.getState().orders.find((o) => o.id === saved.id) || saved;
+      const kot = restroStore.fireKOT(saved.id);
+      const updatedWithKot = restroStore.getState().orders.find((o) => o.id === saved.id) || {
+        ...saved,
+        status: 'KITCHEN_PREPARING' as const,
+        kots: [kot],
+      };
+
+      if (activeOrderType !== 'DINE_IN') {
+        setRunningOrdersFilter('ALL');
+        setShowRunningOrders(true);
+        if (options?.resetCounterCart) {
+          setSelectedOrderId(null);
+        } else {
+          setSelectedOrderId(saved.id);
+        }
+      } else {
+        setSelectedOrderId(saved.id);
+      }
+
+      return updatedWithKot;
     } else {
       restroStore.fireKOT(activeOrder.id);
       return restroStore.getState().orders.find((o) => o.id === activeOrder.id) || activeOrder;
     }
+  };
+
+  const handlePlaceOrderToKitchen = () => {
+    unlockAudio();
+    const placed = handleFireKOT({ resetCounterCart: true });
+    if (!placed) return;
+    const channelLabel =
+      placed.tableNumber
+        ? `Table ${placed.tableNumber}`
+        : placed.orderType === 'COUNTER'
+        ? 'Counter'
+        : placed.orderType;
+    restroStore.showNotification(
+      `✅ Order #${placed.orderNumber} Placed`,
+      `${channelLabel}${placed.customerName ? ` • ${placed.customerName}` : ''} sent straight to Kitchen!`,
+      'success'
+    );
+    if (typeof window !== 'undefined' && window.innerWidth < 1024 && activeOrderType !== 'DINE_IN') {
+      setIsMobileBillOpen(false);
+    }
+  };
+
+  const handleCompleteReadyOrder = (ord: Order) => {
+    const updated: Order = {
+      ...ord,
+      status: ord.isPaid ? 'COMPLETED' : 'SERVED',
+      items: ord.items.map((it) => ({ ...it, status: 'SERVED' })),
+      updatedAt: new Date().toISOString(),
+    };
+    restroStore.saveOrder(updated);
+    if (selectedOrderId === ord.id) {
+      setSelectedOrderId(null);
+    }
+    restroStore.showNotification(
+      'Order Handed Over',
+      `Order #${ord.orderNumber} marked ${ord.isPaid ? 'Completed' : 'Served (awaiting payment)'}.`,
+      'success'
+    );
   };
 
   const handlePrintBill = () => {
@@ -672,6 +745,62 @@ export const BillingModule: React.FC = () => {
           </div>
         )}
 
+        {/* Food Ready from Kitchen Alert Banner */}
+        {readyOrders.length > 0 && (
+          <div className="mb-3 p-3.5 rounded-[22px] bg-emerald-600 text-white border-2 border-emerald-200 shadow-md space-y-2.5 animate-in slide-in-from-top-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-200 animate-pulse shrink-0" />
+                <span className="text-xs font-black uppercase tracking-wider">
+                  Food Ready from Kitchen ({readyOrders.length})
+                </span>
+              </div>
+              <span className="text-[11px] font-semibold text-emerald-100">
+                Hand over to guest &amp; mark served
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+              {readyOrders.map((ord) => {
+                const label = ord.tableNumber
+                  ? `Table ${ord.tableNumber}`
+                  : ord.orderType === 'COUNTER'
+                  ? 'Counter'
+                  : ord.orderType;
+                return (
+                  <div
+                    key={ord.id}
+                    className="p-2.5 rounded-2xl bg-white text-[#5c040e] flex items-center justify-between gap-2 shadow-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-bold">
+                          {label}
+                        </span>
+                        <span className="text-xs font-extrabold">#{ord.orderNumber}</span>
+                        {ord.isPaid && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9px] font-bold">
+                            PAID
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-semibold text-[#7b3a41] truncate mt-0.5">
+                        {ord.customerName || 'Guest'} • {ord.items.map((it) => `${it.quantity}× ${it.productName}`).join(', ')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCompleteReadyOrder(ord)}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] text-[10px] font-extrabold shrink-0 cursor-pointer"
+                    >
+                      {ord.isPaid ? 'Handed Over' : 'Served'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* All Running Orders Panel */}
         {showRunningOrders && (
           <div className="mb-4 p-3.5 rounded-[22px] bg-[#fdfbf7] border border-[#e6d9cc] shadow-xs">
@@ -757,11 +886,25 @@ export const BillingModule: React.FC = () => {
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-xs font-extrabold text-[#5c040e]">#{ord.orderNumber}</span>
                             <span className="px-2 py-0.5 rounded-full bg-[#5c040e] text-[#f5f0e8] text-[10px] font-bold leading-none">
-                              {ord.tableNumber ? `Table ${ord.tableNumber}` : ord.orderType}
+                              {ord.tableNumber
+                                ? `Table ${ord.tableNumber}`
+                                : ord.orderType === 'COUNTER'
+                                ? 'Counter'
+                                : ord.orderType}
                             </span>
                             {ord.orderType === 'QR_ORDER' && (
                               <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-bold leading-none">
                                 Customer Portal
+                              </span>
+                            )}
+                            {ord.status === 'READY' && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold leading-none animate-pulse">
+                                FOOD READY
+                              </span>
+                            )}
+                            {ord.isPaid && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-bold leading-none">
+                                PAID
                               </span>
                             )}
                           </div>
@@ -802,22 +945,37 @@ export const BillingModule: React.FC = () => {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (ord.tableNumber || ord.tableId) {
-                                setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
-                                setActiveOrderType('DINE_IN');
-                              }
-                              setSelectedOrderId(ord.id);
-                              setPaymentOrder(ord);
-                              setIsPaymentModalOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-full bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] text-[10px] font-bold leading-none cursor-pointer transition-colors"
-                          >
-                            Pay &amp; Print
-                          </button>
+                          {ord.isPaid ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCompleteReadyOrder(ord);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-bold leading-none cursor-pointer transition-colors"
+                            >
+                              Handed Over
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (ord.tableNumber || ord.tableId) {
+                                  setSelectedTableNumber(ord.tableNumber || ord.tableId || 'T1');
+                                  setActiveOrderType('DINE_IN');
+                                } else {
+                                  setActiveOrderType(ord.orderType);
+                                }
+                                setSelectedOrderId(ord.id);
+                                setPaymentOrder(ord);
+                                setIsPaymentModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-[#5c040e] hover:bg-[#42030a] text-[#f5f0e8] text-[10px] font-bold leading-none cursor-pointer transition-colors"
+                            >
+                              Pay &amp; Print
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1007,10 +1165,14 @@ export const BillingModule: React.FC = () => {
 
               <div className="flex items-center gap-2">
                 <div className="text-right">
-                  <div className="text-xs text-[#8f5b60] font-medium">Table</div>
+                  <div className="text-xs text-[#8f5b60] font-medium">
+                    {activeOrderType === 'DINE_IN' ? 'Table' : 'Order Mode'}
+                  </div>
                   <div className="text-lg sm:text-xl font-extrabold text-[#5c040e] mt-0.5">
                     {activeOrderType === 'DINE_IN'
                       ? selectedTable?.number || 'T1'
+                      : activeOrderType === 'COUNTER'
+                      ? 'Counter'
                       : activeOrderType === 'TAKEAWAY'
                       ? 'Take Away'
                       : activeOrderType}
@@ -1085,11 +1247,15 @@ export const BillingModule: React.FC = () => {
             </div>
           )}
 
-          {/* Dine In / Take Away Segmented Pills */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-[#f5f0e8] rounded-full">
+          {/* Dine In / Counter / Take Away Segmented Pills */}
+          <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#f5f0e8] rounded-full">
             <button
-              onClick={() => setActiveOrderType('DINE_IN')}
-              className={`py-2 rounded-full text-xs font-bold transition-colors ${
+              type="button"
+              onClick={() => {
+                setActiveOrderType('DINE_IN');
+                setSelectedOrderId(null);
+              }}
+              className={`py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 activeOrderType === 'DINE_IN'
                   ? 'bg-[#5c040e] text-white shadow-sm'
                   : 'text-[#7b3a41] hover:text-[#5c040e]'
@@ -1098,8 +1264,26 @@ export const BillingModule: React.FC = () => {
               Dine In
             </button>
             <button
-              onClick={() => setActiveOrderType('TAKEAWAY')}
-              className={`py-2 rounded-full text-xs font-bold transition-colors ${
+              type="button"
+              onClick={() => {
+                setActiveOrderType('COUNTER');
+                setSelectedOrderId(null);
+              }}
+              className={`py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                activeOrderType === 'COUNTER'
+                  ? 'bg-[#5c040e] text-white shadow-sm'
+                  : 'text-[#7b3a41] hover:text-[#5c040e]'
+              }`}
+            >
+              Counter
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveOrderType('TAKEAWAY');
+                setSelectedOrderId(null);
+              }}
+              className={`py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 activeOrderType === 'TAKEAWAY'
                   ? 'bg-[#5c040e] text-white shadow-sm'
                   : 'text-[#7b3a41] hover:text-[#5c040e]'
@@ -1230,14 +1414,12 @@ export const BillingModule: React.FC = () => {
           <div className="pt-3 flex gap-2">
             <button
               type="button"
-              onClick={() => {
-                handleFireKOT();
-              }}
+              onClick={handlePlaceOrderToKitchen}
               disabled={currentItems.length === 0}
-              className="px-4 py-3.5 rounded-2xl bg-[#f5f0e8] hover:bg-[#efe6da] border border-[#e6d9cc] disabled:opacity-40 text-[#5c040e] font-bold text-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+              className="px-3.5 py-3.5 rounded-2xl bg-[#f6e8ea] hover:bg-[#ebd6d9] border border-[#dcb7bc] disabled:opacity-40 text-[#5c040e] font-extrabold text-xs transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
             >
-              <ChefHat className="w-4 h-4" />
-              <span>KOT</span>
+              <Send className="w-4 h-4" />
+              <span>{activeOrder ? 'Send KOT' : 'Place Order'}</span>
             </button>
             <button
               type="button"
@@ -1256,7 +1438,7 @@ export const BillingModule: React.FC = () => {
               className="flex-1 py-3.5 rounded-2xl bg-[#5c040e] hover:bg-[#42030a] disabled:opacity-40 text-white font-bold text-xs shadow-sm transition-colors text-center cursor-pointer flex items-center justify-center gap-2"
             >
               <Printer className="w-4 h-4" />
-              <span>Payment Received &amp; Print Bill</span>
+              <span>Pay &amp; Print Bill</span>
             </button>
           </div>
         </div>
@@ -1386,6 +1568,10 @@ export const BillingModule: React.FC = () => {
             setDraftItems([]);
             setPaymentOrder(null);
             setSelectedOrderId(null);
+            if (settledOrder.status === 'KITCHEN_PREPARING') {
+              setRunningOrdersFilter('ALL');
+              setShowRunningOrders(true);
+            }
             setSettledOrderForPrint(settledOrder);
             setPrintType('INVOICE');
             setAutoPrintOnOpen(true);

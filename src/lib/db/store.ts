@@ -447,10 +447,17 @@ class Store {
     const invNo = invoiceNumber || `INV-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
     const totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
 
+    // If a Counter / Takeaway order is paid upfront before kitchen completes it, keep it in Kitchen queue
+    const needsKitchenPrep =
+      (order.orderType === 'COUNTER' || order.orderType === 'TAKEAWAY' || order.orderType === 'PICKUP') &&
+      order.status !== 'READY' &&
+      order.status !== 'SERVED' &&
+      order.status !== 'COMPLETED';
+
     const updatedOrder: Order = {
       ...order,
       invoiceNumber: invNo,
-      status: 'COMPLETED',
+      status: needsKitchenPrep ? 'KITCHEN_PREPARING' : 'COMPLETED',
       isPaid: true,
       payments: [...order.payments, ...payments],
       updatedAt: new Date().toISOString(),

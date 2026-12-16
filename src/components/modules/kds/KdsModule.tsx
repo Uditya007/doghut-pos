@@ -131,6 +131,11 @@ export const KdsModule: React.FC = () => {
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#f6e8ea] text-[#5c040e] font-mono font-bold border border-[#dcb7bc]">
                         #{ord.orderNumber.slice(-4)}
                       </span>
+                      {ord.isPaid && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold border border-amber-300">
+                          PAID
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] text-[#8f5b60] mt-0.5">
                       Waiter: {ord.waiterName || 'Staff'}
