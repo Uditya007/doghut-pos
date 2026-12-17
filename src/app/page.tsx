@@ -1,12 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Bell, BellOff, Check } from 'lucide-react';
 import { Sidebar, ActiveModule } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { ShiftModal } from '@/components/common/ShiftModal';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
 import { normalizeTableNumber, getTableOccupancySummary } from '@/lib/table-utils';
+import {
+  buildAcceptedOrderUpdate,
+  getPendingAcceptOrders,
+  getPendingOrdersKey,
+  shouldPosTerminalRingForOrder,
+} from '@/lib/order-alerts';
 
 // 9 Primary Modules
 import { BillingModule } from '@/components/modules/billing/BillingModule';
@@ -38,7 +45,67 @@ export default function RestroFlowMain() {
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [authenticatedUserId, setAuthenticatedUserId] = useState<string | null>(null);
-  const { notification, users, currentUser } = useRestroStore();
+  const [posBellEnabled, setPosBellEnabled] = useState(true);
+  const remoteOrderIdsRef = useRef<Set<string>>(new Set());
+  const posBellEnabledRef = useRef(posBellEnabled);
+  posBellEnabledRef.current = posBellEnabled;
+  const { notification, users, currentUser, orders } = useRestroStore();
+
+  const pendingPosRingOrders = useMemo(
+    () =>
+      getPendingAcceptOrders(orders).filter((ord) =>
+        shouldPosTerminalRingForOrder(ord) || remoteOrderIdsRef.current.has(ord.id)
+      ),
+    [orders]
+  );
+
+  const pendingPosRingKey = useMemo(
+    () => getPendingOrdersKey(pendingPosRingOrders),
+    [pendingPosRingOrders]
+  );
+
+  // Ring POS bell continuously for every unaccepted incoming order until accepted
+  React.useEffect(() => {
+    if (!authenticatedUserId || !posBellEnabled || !pendingPosRingKey || activeModule === 'kds') {
+      return;
+    }
+
+    const ringNow = () => {
+      if (!posBellEnabledRef.current) return;
+      playOrderBellSound();
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([260, 120, 260]);
+      }
+    };
+
+    ringNow();
+    const timer = setInterval(ringNow, 2200);
+    return () => clearInterval(timer);
+  }, [authenticatedUserId, posBellEnabled, pendingPosRingKey, activeModule]);
+
+  const handleAcceptPosOrder = useCallback((ord: Order) => {
+    unlockAudio();
+    remoteOrderIdsRef.current.delete(ord.id);
+    restroStore.saveOrder(buildAcceptedOrderUpdate(ord));
+    restroStore.showNotification(
+      'Order Accepted',
+      `Order #${ord.orderNumber} accepted & sent to Kitchen`,
+      'success'
+    );
+  }, []);
+
+  const handleAcceptAllPosOrders = useCallback(() => {
+    unlockAudio();
+    pendingPosRingOrders.forEach((ord) => {
+      remoteOrderIdsRef.current.delete(ord.id);
+      restroStore.saveOrder(buildAcceptedOrderUpdate(ord));
+    });
+    restroStore.showNotification(
+      'All Orders Accepted',
+      `${pendingPosRingOrders.length} incoming ${pendingPosRingOrders.length === 1 ? 'order' : 'orders'} accepted`,
+      'success'
+    );
+  }, [pendingPosRingOrders]);
 
   React.useEffect(() => {
     setIsMounted(true);
@@ -146,10 +213,15 @@ export default function RestroFlowMain() {
           });
 
           if (brandNewActiveOrders.length > 0) {
+            let shouldPlayFallbackOneShot = false;
             brandNewActiveOrders.forEach((newOrder: Order) => {
+              remoteOrderIdsRef.current.add(newOrder.id);
               restroStore.saveOrder(newOrder, { fromServer: true });
               if (!newOrder.kots || newOrder.kots.length === 0) {
                 restroStore.fireKOT(newOrder.id, undefined, { keepPlaced: true });
+              }
+              if (newOrder.status !== 'PLACED' && newOrder.status !== 'CONFIRMED') {
+                shouldPlayFallbackOneShot = true;
               }
 
               // Notify active BillingModule to automatically view this table and order
@@ -158,8 +230,10 @@ export default function RestroFlowMain() {
               }
             });
 
-            // Play the loud bell alert on the POS terminal
-            playOrderBellSound();
+            // Trigger immediate chime for orders that didn't enter the pending-acceptance loop
+            if (shouldPlayFallbackOneShot && posBellEnabledRef.current) {
+              playOrderBellSound();
+            }
 
             const first = brandNewActiveOrders[0];
             const allLabels = brandNewActiveOrders.map((ord) => {
@@ -331,6 +405,62 @@ export default function RestroFlowMain() {
             onOpenShiftModal={() => setIsShiftModalOpen(true)}
             onLockTerminal={handleLockTerminal}
           />
+        )}
+
+        {/* Continuous Ringing Alert Banner for Unaccepted Incoming Orders */}
+        {pendingPosRingOrders.length > 0 && activeModule !== 'kds' && (
+          <div className="px-3 sm:px-6 py-2.5 bg-[#5c040e] text-[#f5f0e8] border-b-2 border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs z-40 shadow-md">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 flex-wrap">
+              <div className="w-8 h-8 rounded-full bg-amber-300 text-[#5c040e] flex items-center justify-center shrink-0 animate-bounce">
+                <Bell className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-black uppercase tracking-wide flex items-center gap-2 flex-wrap">
+                  <span>
+                    {posBellEnabled ? '🔔 Bell Ringing' : '🔕 Bell Muted'} • {pendingPosRingOrders.length}{' '}
+                    {pendingPosRingOrders.length === 1 ? 'New Order' : 'New Orders'} Waiting Acceptance
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                  {pendingPosRingOrders.map((ord) => {
+                    const tn = normalizeTableNumber(ord.tableNumber || ord.tableId) || ord.tableNumber;
+                    const label = tn ? `Table ${tn}` : ord.orderType;
+                    return (
+                      <button
+                        key={ord.id}
+                        type="button"
+                        onClick={() => handleAcceptPosOrder(ord)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-300 hover:bg-amber-200 text-[#5c040e] text-[11px] font-black cursor-pointer transition-colors"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>Accept {label} (#{ord.orderNumber})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  setPosBellEnabled((prev) => !prev);
+                }}
+                className="px-3 py-1.5 rounded-full bg-[#f5f0e8]/15 hover:bg-[#f5f0e8]/25 border border-[#f5f0e8]/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              >
+                {posBellEnabled ? <BellOff className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+                <span>{posBellEnabled ? 'Mute' : 'Unmute'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAcceptAllPosOrders}
+                className="px-3.5 py-1.5 rounded-full bg-amber-300 hover:bg-amber-200 text-[#5c040e] text-[11px] font-black cursor-pointer shadow-xs"
+              >
+                Accept All &amp; Stop Bell
+              </button>
+            </div>
+          </div>
         )}
 
         {/* Global Toast Alert Notification with Click-to-Play Audio */}

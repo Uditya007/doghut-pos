@@ -29,6 +29,7 @@ import { TableScannerModal } from '@/components/common/TableScannerModal';
 import { TableQRStandeeModal } from '@/components/common/TableQRStandeeModal';
 import { playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
 import { getTableOccupancySummary, isOrderForTable, normalizeTableNumber, resolveTableFromParam } from '@/lib/table-utils';
+import { buildAcceptedOrderUpdate, isOrderPendingAcceptance } from '@/lib/order-alerts';
 
 export const BillingModule: React.FC = () => {
   const { 
@@ -484,7 +485,9 @@ export const BillingModule: React.FC = () => {
 
       return updatedWithKot;
     } else {
-      restroStore.fireKOT(activeOrder.id);
+      restroStore.fireKOT(activeOrder.id, undefined, {
+        keepPlaced: isOrderPendingAcceptance(activeOrder),
+      });
       return restroStore.getState().orders.find((o) => o.id === activeOrder.id) || activeOrder;
     }
   };
@@ -933,6 +936,19 @@ export const BillingModule: React.FC = () => {
                           {ord.status.replace('_', ' ')}
                         </span>
                         <div className="flex items-center gap-1.5">
+                          {isOrderPendingAcceptance(ord) && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                unlockAudio();
+                                restroStore.saveOrder(buildAcceptedOrderUpdate(ord));
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-amber-400 hover:bg-amber-300 text-[#5c040e] text-[10px] font-black leading-none cursor-pointer transition-colors animate-pulse"
+                            >
+                              Accept
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={(e) => {

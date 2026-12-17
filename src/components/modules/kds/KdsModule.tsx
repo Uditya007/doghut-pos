@@ -16,6 +16,11 @@ import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
 import { Order } from '@/types';
 import { playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
+import {
+  buildAcceptedOrderUpdate,
+  getPendingAcceptOrders,
+  getPendingOrdersKey,
+} from '@/lib/order-alerts';
 
 export const KdsModule: React.FC = () => {
   const { orders } = useRestroStore();
@@ -26,27 +31,20 @@ export const KdsModule: React.FC = () => {
     (o) => o.status === 'KITCHEN_PREPARING' || o.status === 'CONFIRMED' || o.status === 'PLACED'
   );
 
-  const pendingAcceptCount = kitchenOrders.filter(
-    (o) => o.status === 'PLACED' || o.status === 'CONFIRMED'
-  ).length;
+  const pendingAcceptKey = getPendingOrdersKey(getPendingAcceptOrders(kitchenOrders));
 
   useEffect(() => {
-    if (pendingAcceptCount === 0) return;
+    if (!pendingAcceptKey) return;
     playOrderBellSound();
     const t = setInterval(() => {
       playOrderBellSound();
-    }, 2500);
+    }, 2200);
     return () => clearInterval(t);
-  }, [pendingAcceptCount]);
+  }, [pendingAcceptKey]);
 
   const handleAcceptOrder = (order: Order) => {
     unlockAudio();
-    const updated: Order = {
-      ...order,
-      status: 'KITCHEN_PREPARING',
-      items: order.items.map((it) => (it.status === 'PENDING' ? { ...it, status: 'PREPARING' } : it)),
-      updatedAt: new Date().toISOString(),
-    };
+    const updated = buildAcceptedOrderUpdate(order);
     restroStore.saveOrder(updated);
     restroStore.showNotification('Order Accepted', `Order #${order.orderNumber} accepted by Kitchen`, 'success');
   };

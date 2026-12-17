@@ -19,6 +19,11 @@ import {
 import { Order } from '@/types';
 import { getAudioState, playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
 import { normalizeTableNumber } from '@/lib/table-utils';
+import {
+  buildAcceptedOrderUpdate,
+  getPendingAcceptOrders,
+  getPendingOrdersKey,
+} from '@/lib/order-alerts';
 
 type KitchenTab = 'ACTIVE' | 'READY';
 
@@ -89,9 +94,6 @@ export default function KitchenPortalClient() {
       return merged.slice(0, 6);
     });
 
-    if (soundEnabledRef.current) {
-      playOrderBellSound();
-    }
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate([300, 100, 300, 100, 300]);
     }
@@ -196,12 +198,7 @@ export default function KitchenPortalClient() {
   };
 
   const handleStartPreparing = async (order: Order) => {
-    const updated: Order = {
-      ...order,
-      status: 'KITCHEN_PREPARING',
-      items: order.items.map((it) => (it.status === 'PENDING' ? { ...it, status: 'PREPARING' } : it)),
-      updatedAt: new Date().toISOString(),
-    };
+    const updated = buildAcceptedOrderUpdate(order);
     await pushOrderUpdate(updated);
   };
 
@@ -264,12 +261,17 @@ export default function KitchenPortalClient() {
 
   // Orders not yet accepted by Kitchen -> ring bell repeatedly until accepted
   const pendingAcceptOrders = useMemo(
-    () => activeKitchenOrders.filter((o) => o.status === 'PLACED' || o.status === 'CONFIRMED'),
+    () => getPendingAcceptOrders(activeKitchenOrders),
     [activeKitchenOrders]
   );
 
+  const pendingAcceptKey = useMemo(
+    () => getPendingOrdersKey(pendingAcceptOrders),
+    [pendingAcceptOrders]
+  );
+
   useEffect(() => {
-    if (!soundEnabled || pendingAcceptOrders.length === 0) return;
+    if (!soundEnabled || !pendingAcceptKey) return;
 
     const ringNow = () => {
       if (!soundEnabledRef.current) return;
@@ -282,7 +284,7 @@ export default function KitchenPortalClient() {
     ringNow();
     const ringTimer = setInterval(ringNow, 2200);
     return () => clearInterval(ringTimer);
-  }, [soundEnabled, pendingAcceptOrders.length]);
+  }, [soundEnabled, pendingAcceptKey]);
 
   const handleAcceptAllPending = async () => {
     activateKitchenAlerts();

@@ -4,6 +4,7 @@ let globalAudioCtx: AudioContext | null = null;
 let isAudioUnlocked = false;
 let isDomPrimed = false;
 let sharedBellAudio: HTMLAudioElement | null = null;
+let sharedWaiterAudio: HTMLAudioElement | null = null;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -148,13 +149,29 @@ function getSharedBellAudio(): HTMLAudioElement | null {
     if (!sharedBellAudio) {
       sharedBellAudio = document.createElement('audio');
       sharedBellAudio.id = 'restro-pos-bell-audio';
-      sharedBellAudio.src = bellDataUri;
+      sharedBellAudio.src = bellDataUri || createHardKitchenBellWavDataUri();
       sharedBellAudio.preload = 'auto';
       sharedBellAudio.style.display = 'none';
       document.body.appendChild(sharedBellAudio);
     }
   }
   return sharedBellAudio;
+}
+
+function getSharedWaiterAudio(): HTMLAudioElement | null {
+  if (typeof window === 'undefined') return null;
+  if (!sharedWaiterAudio) {
+    sharedWaiterAudio = document.getElementById('restro-pos-waiter-audio') as HTMLAudioElement;
+    if (!sharedWaiterAudio) {
+      sharedWaiterAudio = document.createElement('audio');
+      sharedWaiterAudio.id = 'restro-pos-waiter-audio';
+      sharedWaiterAudio.src = alertDataUri || createHardWaiterAlertWavDataUri();
+      sharedWaiterAudio.preload = 'auto';
+      sharedWaiterAudio.style.display = 'none';
+      document.body.appendChild(sharedWaiterAudio);
+    }
+  }
+  return sharedWaiterAudio;
 }
 
 /**
@@ -249,6 +266,7 @@ async function playWebAudioMultiStrike(ctx: AudioContext) {
       { offset: 0.56, fMain: 1760, fOver: 3520 },
     ];
 
+    let lastBellOsc: OscillatorNode | null = null;
     for (const strike of strikes) {
       const t0 = now + strike.offset;
 
@@ -273,6 +291,16 @@ async function playWebAudioMultiStrike(ctx: AudioContext) {
       gainBell.connect(compressor);
       oscBell.start(t0);
       oscBell.stop(t0 + 0.54);
+      lastBellOsc = oscBell;
+    }
+
+    if (lastBellOsc) {
+      lastBellOsc.onended = () => {
+        try {
+          compressor.disconnect();
+          masterGain.disconnect();
+        } catch {}
+      };
     }
   } catch {}
 }
@@ -280,12 +308,15 @@ async function playWebAudioMultiStrike(ctx: AudioContext) {
 export function playOrderBellSound() {
   if (typeof window === 'undefined') return;
 
-  // 1. Fresh standalone HTML5 Audio instance so unlockAudio never pauses it mid-chime
+  // 1. Reuse single persistent HTML5 Audio element so repeated rings never hit Chrome's WebMediaPlayer limit
   try {
-    const uri = bellDataUri || createHardKitchenBellWavDataUri();
-    const audio = new Audio(uri);
-    audio.volume = 1.0;
-    audio.play().catch(() => {});
+    const audio = getSharedBellAudio();
+    if (audio) {
+      isDomPrimed = true;
+      audio.volume = 1.0;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    }
   } catch {}
 
   // 2. Web Audio API hard multi-strike bell (awaits resume cleanly before scheduling)
@@ -299,9 +330,12 @@ export function playWaiterCallSound() {
   if (typeof window === 'undefined') return;
 
   try {
-    const audio = new Audio(alertDataUri || createHardWaiterAlertWavDataUri());
-    audio.volume = 1.0;
-    audio.play().catch(() => {});
+    const audio = getSharedWaiterAudio();
+    if (audio) {
+      audio.volume = 1.0;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    }
   } catch {}
 
   const ctx = getAudioContext();
