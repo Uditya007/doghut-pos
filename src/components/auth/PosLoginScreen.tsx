@@ -388,7 +388,7 @@ export const PosLoginScreen: React.FC<PosLoginScreenProps> = ({
                   {users.map((u) => (
                     <div key={u.id} className="flex items-center justify-between gap-1 bg-white px-2 py-1 rounded-lg border border-[#efe6da]">
                       <span className="truncate font-semibold">{u.name.split(' ')[0]}</span>
-                      <span className="font-mono font-black">{u.pin || '1111'}</span>
+                      <span className="font-mono font-black">{u.pin || '1234'}</span>
                     </div>
                   ))}
                 </div>

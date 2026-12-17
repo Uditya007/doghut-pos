@@ -86,7 +86,7 @@ export const INITIAL_USERS: User[] = [
     role: 'BUSINESS_OWNER',
     phone: '+91 98111 22334',
     outletId: 'out-indiranagar-01',
-    pin: '1111',
+    pin: '1234',
   },
   {
     id: 'usr-mgr-01',
@@ -95,7 +95,7 @@ export const INITIAL_USERS: User[] = [
     role: 'OUTLET_MANAGER',
     phone: '+91 98222 33445',
     outletId: 'out-indiranagar-01',
-    pin: '2222',
+    pin: '1234',
   },
   {
     id: 'usr-cashier-01',
@@ -104,7 +104,7 @@ export const INITIAL_USERS: User[] = [
     role: 'CASHIER',
     phone: '+91 98333 44556',
     outletId: 'out-indiranagar-01',
-    pin: '3333',
+    pin: '1234',
   },
   {
     id: 'usr-waiter-01',
@@ -113,7 +113,7 @@ export const INITIAL_USERS: User[] = [
     role: 'WAITER',
     phone: '+91 98444 55667',
     outletId: 'out-indiranagar-01',
-    pin: '4444',
+    pin: '1234',
   },
   {
     id: 'usr-chef-01',
@@ -122,7 +122,7 @@ export const INITIAL_USERS: User[] = [
     role: 'KITCHEN_STAFF',
     phone: '+91 98555 66778',
     outletId: 'out-indiranagar-01',
-    pin: '5555',
+    pin: '1234',
   },
   {
     id: 'usr-inv-01',
@@ -131,7 +131,7 @@ export const INITIAL_USERS: User[] = [
     role: 'INVENTORY_MANAGER',
     phone: '+91 98666 77889',
     outletId: 'out-indiranagar-01',
-    pin: '6666',
+    pin: '1234',
   },
 ];
 

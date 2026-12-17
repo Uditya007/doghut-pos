@@ -142,6 +142,15 @@ class Store {
           if (parsed.purchaseOrders && Array.isArray(parsed.purchaseOrders)) {
             parsed.purchaseOrders = parsed.purchaseOrders.filter((po: any) => po.id !== 'po-1001');
           }
+          const legacyDefaultPins = new Set(['1111', '2222', '3333', '4444', '5555', '6666']);
+          if (parsed.users && Array.isArray(parsed.users)) {
+            parsed.users = parsed.users.map((u: any) =>
+              legacyDefaultPins.has(u.pin) ? { ...u, pin: '1234' } : u
+            );
+          }
+          if (parsed.currentUser && legacyDefaultPins.has(parsed.currentUser.pin)) {
+            parsed.currentUser = { ...parsed.currentUser, pin: '1234' };
+          }
           return {
             ...parsed,
             isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
