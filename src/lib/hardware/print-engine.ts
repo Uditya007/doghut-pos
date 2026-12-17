@@ -25,14 +25,20 @@ export function generateThermalInvoiceHTML(order: Order, outlet: Outlet, options
     </tr>
   `).join('');
 
+  const fullAddress =
+    outlet.city &&
+    !outlet.address.toLowerCase().includes(outlet.city.toLowerCase())
+      ? `${outlet.address}, ${outlet.city}`
+      : outlet.address;
+
   return `
     <div style="width: ${widthPx}; font-family: 'Courier New', Courier, monospace; font-size: 12px; color: #000; margin: 0 auto; padding: 10px; line-height: 1.3;">
       <div style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
-        <h2 style="margin: 0; font-size: 16px; font-weight: bold; text-transform: uppercase;">${outlet.name}</h2>
-        <div style="font-size: 10px; margin-top: 2px;">${outlet.address}, ${outlet.city}</div>
+        <h2 style="margin: 0; font-size: 17px; font-weight: bold;">${outlet.name}</h2>
+        <div style="font-size: 10px; margin-top: 2px;">${fullAddress}</div>
         <div style="font-size: 10px;">Phone: ${outlet.phone}</div>
         <div style="font-weight: bold; font-size: 11px; margin-top: 4px;">GSTIN: ${outlet.gstin}</div>
-        <div style="font-size: 10px;">FSSAI: ${outlet.fssaiLicense}</div>
+        <div style="font-size: 10px;">FSSAI Reg. No.: ${outlet.fssaiLicense}</div>
       </div>
 
       <div style="border-bottom: 1px dashed #000; padding-bottom: 6px; margin-bottom: 6px; font-size: 11px;">

@@ -63,7 +63,9 @@ export const SaasAdminModule: React.FC = () => {
               <div className="text-2xl font-bold text-[#5c040e] mt-1">
                 {outlets.length} / {tenant.maxOutlets} Used
               </div>
-              <div className="text-[11px] text-[#8f5b60] mt-0.5">Indiranagar & Koramangala active</div>
+              <div className="text-[11px] text-[#8f5b60] mt-0.5">
+                {outlets[0]?.city ? `${outlets[0].name} • ${outlets[0].city}` : 'Jamia Nagar, New Delhi active'}
+              </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-[#f5f0e8] border border-[#e6d9cc]">

@@ -151,6 +151,43 @@ class Store {
           if (parsed.currentUser && legacyDefaultPins.has(parsed.currentUser.pin)) {
             parsed.currentUser = { ...parsed.currentUser, pin: '1234' };
           }
+          if (
+            parsed.tenant &&
+            (parsed.tenant.name?.includes('Saffron') ||
+              parsed.tenant.gstin === '29AABCS1429B1Z8')
+          ) {
+            parsed.tenant = {
+              ...parsed.tenant,
+              name: INITIAL_TENANT.name,
+              legalEntity: INITIAL_TENANT.legalEntity,
+              gstin: INITIAL_TENANT.gstin,
+              currency: INITIAL_TENANT.currency,
+              currencySymbol: INITIAL_TENANT.currencySymbol,
+            };
+          }
+          if (parsed.outlets && Array.isArray(parsed.outlets)) {
+            const legacyFssai = new Set(['11223334000123', '11223334000456']);
+            parsed.outlets = parsed.outlets.map((o: any) => {
+              const isLegacy =
+                o.name?.includes('Saffron') ||
+                o.gstin === '29AABCS1429B1Z8' ||
+                legacyFssai.has(o.fssaiLicense) ||
+                o.address?.includes('100 Feet Road') ||
+                o.address?.includes('80 Feet Road');
+              if (!isLegacy) return o;
+              const target = INITIAL_OUTLETS[0];
+              return {
+                ...o,
+                name: target.name,
+                address: target.address,
+                city: target.city,
+                state: target.state,
+                pincode: target.pincode,
+                gstin: target.gstin,
+                fssaiLicense: target.fssaiLicense,
+              };
+            });
+          }
           return {
             ...parsed,
             isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
