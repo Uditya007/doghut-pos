@@ -73,8 +73,11 @@ export default function KitchenPortalClient() {
     }
   }, []);
 
-  // Unlock browser audio on first pointer or key interaction anywhere
+  // Unlock browser audio on first pointer or key interaction anywhere & register offline Service Worker
   useEffect(() => {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
     const handleFirstTap = () => {
       activateKitchenAlerts();
     };

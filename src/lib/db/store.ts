@@ -16,6 +16,13 @@ import {
 } from './initial-data';
 import { calculateOrderFinancials, roundToTwo } from '@/lib/financial-engine';
 import { isOrderForTable } from '@/lib/table-utils';
+import {
+  enqueueOfflineOrder,
+  loadSnapshotFromIndexedDB,
+  reconcileSyncedQueue,
+  saveSnapshotToIndexedDB,
+  uploadOfflineQueue,
+} from '@/lib/offline-sync';
 
 export interface AppState {
   tenant: Tenant;
@@ -68,6 +75,7 @@ class Store {
   private listeners: Set<() => void> = new Set();
   private pendingOrderSyncs: Map<string, number> = new Map();
   private cancelledOrderIds: Set<string> = new Set();
+  private isSyncingOffline = false;
 
   private syncChannel: BroadcastChannel | null = null;
 
@@ -77,6 +85,9 @@ class Store {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => this.setOnlineStatus(true));
       window.addEventListener('offline', () => this.setOnlineStatus(false));
+
+      // Hydrate any unsynced offline orders/bills preserved in IndexedDB if localStorage was wiped
+      void this.recoverFromIndexedDbIfNeeded();
 
       // Cross-tab real-time storage event synchronization
       window.addEventListener('storage', (e) => {
@@ -223,10 +234,50 @@ class Store {
     };
   }
 
+  private async recoverFromIndexedDbIfNeeded() {
+    try {
+      const idbRaw = await loadSnapshotFromIndexedDB();
+      if (!idbRaw) return;
+      const idbParsed = JSON.parse(idbRaw) as Partial<AppState>;
+      const idbQueue = Array.isArray(idbParsed.offlineQueue) ? idbParsed.offlineQueue : [];
+      const idbOrders = Array.isArray(idbParsed.orders) ? idbParsed.orders : [];
+      if (idbQueue.length === 0 && idbOrders.length <= this.state.orders.length) return;
+
+      let changed = false;
+      let mergedQueue = [...this.state.offlineQueue];
+      for (const qOrd of idbQueue) {
+        if (qOrd?.id && !mergedQueue.some((x) => x.id === qOrd.id)) {
+          mergedQueue = enqueueOfflineOrder(mergedQueue, qOrd);
+          changed = true;
+        }
+      }
+
+      const existingIds = new Set(this.state.orders.map((o) => o.id));
+      const mergedOrders = [...this.state.orders];
+      for (const ord of idbOrders) {
+        if (ord?.id && !LEGACY_MOCK_ORDER_IDS.has(ord.id) && !existingIds.has(ord.id)) {
+          mergedOrders.push(ord);
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        this.state = {
+          ...this.state,
+          orders: mergedOrders,
+          offlineQueue: mergedQueue,
+        };
+        this.persist();
+      }
+    } catch {}
+  }
+
   private persist() {
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+        const serialized = JSON.stringify(this.state);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        void saveSnapshotToIndexedDB(serialized);
         if (this.syncChannel) {
           this.syncChannel.postMessage({ type: 'SYNC_STATE' });
         }
@@ -262,11 +313,12 @@ class Store {
 
   // --- Actions ---
 
-  public setOnlineStatus(isOnline: boolean) {
+  public setOnlineStatus(isOnline: boolean, options?: { skipSync?: boolean }) {
+    const changed = this.state.isOnline !== isOnline;
     this.state = { ...this.state, isOnline };
-    if (isOnline && this.state.offlineQueue.length > 0) {
-      this.syncOfflineTransactions();
-    } else {
+    if (isOnline && this.state.offlineQueue.length > 0 && !options?.skipSync) {
+      void this.syncOfflineTransactions();
+    } else if (changed) {
       this.notify();
     }
   }
@@ -308,6 +360,9 @@ class Store {
   // --- Order & POS Workflows ---
 
   public isOrderSyncPending(orderId: string): boolean {
+    if (this.state.offlineQueue.some((q) => q.id === orderId)) {
+      return true;
+    }
     const startedAt = this.pendingOrderSyncs.get(orderId);
     if (!startedAt) return false;
     if (Date.now() - startedAt > 10000) {
@@ -317,23 +372,61 @@ class Store {
     return true;
   }
 
+  public hasOfflinePendingOrder(orderId: string): boolean {
+    return this.state.offlineQueue.some((q) => q.id === orderId);
+  }
+
   public isOrderCancelled(orderId: string): boolean {
     return this.cancelledOrderIds.has(orderId) || LEGACY_MOCK_ORDER_IDS.has(orderId);
   }
 
+  private queueOrderOffline(order: Order, markOffline = false) {
+    const offlineOrder: Order = {
+      ...order,
+      syncedWithServer: false,
+      isOfflineCreated: order.isOfflineCreated ?? true,
+    };
+    const nextQueue = enqueueOfflineOrder(this.state.offlineQueue, offlineOrder);
+    const nextOrders = this.state.orders.some((o) => o.id === offlineOrder.id)
+      ? this.state.orders.map((o) => (o.id === offlineOrder.id ? offlineOrder : o))
+      : [offlineOrder, ...this.state.orders];
+
+    this.state = {
+      ...this.state,
+      isOnline: markOffline ? false : this.state.isOnline,
+      orders: nextOrders,
+      offlineQueue: nextQueue,
+    };
+    this.persist();
+  }
+
   private syncOrderToServer(order: Order) {
     if (typeof window === 'undefined') return;
-    this.pendingOrderSyncs.set(order.id, Date.now());
     if (order.status === 'CANCELLED') {
       this.cancelledOrderIds.add(order.id);
     }
+
+    if (!this.state.isOnline) {
+      this.queueOrderOffline(order, false);
+      return;
+    }
+
+    this.pendingOrderSyncs.set(order.id, Date.now());
 
     fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'UPDATE_ORDER', order }),
     })
-      .catch((err) => console.error('Order server sync error:', err))
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+      })
+      .catch((err) => {
+        console.warn('Order queued offline due to unreachable server:', err);
+        this.queueOrderOffline(order, true);
+      })
       .finally(() => {
         setTimeout(() => {
           this.pendingOrderSyncs.delete(order.id);
@@ -345,11 +438,12 @@ class Store {
     const isNew = !this.state.orders.some((o) => o.id === order.id);
     let updatedOrders = [...this.state.orders];
     let updatedQueue = [...this.state.offlineQueue];
+    const shouldQueueOffline = !options?.fromServer && (!this.state.isOnline || Boolean(options?.isOffline));
 
-    if (!this.state.isOnline || options?.isOffline) {
+    if (shouldQueueOffline) {
       order.syncedWithServer = false;
-      order.isOfflineCreated = true;
-      updatedQueue = [order, ...updatedQueue.filter((o) => o.id !== order.id)];
+      order.isOfflineCreated = order.isOfflineCreated ?? true;
+      updatedQueue = enqueueOfflineOrder(updatedQueue, order);
     }
 
     if (isNew) {
@@ -415,7 +509,7 @@ class Store {
     );
 
     this.persist();
-    if (!options?.fromServer) {
+    if (!options?.fromServer && !shouldQueueOffline) {
       this.syncOrderToServer(order);
     }
     return order;
@@ -680,25 +774,69 @@ class Store {
   }
 
   // --- Offline Synchronization (Module 8) ---
-  public syncOfflineTransactions() {
+  public async syncOfflineTransactions(): Promise<{ syncedCount: number; remainingCount: number }> {
     const queue = [...this.state.offlineQueue];
-    if (queue.length === 0) return;
+    if (queue.length === 0) {
+      return { syncedCount: 0, remainingCount: 0 };
+    }
+    if (this.isSyncingOffline) {
+      return { syncedCount: 0, remainingCount: queue.length };
+    }
 
-    let updatedOrders = [...this.state.orders];
-    queue.forEach((offlineOrder) => {
-      offlineOrder.syncedWithServer = true;
-      updatedOrders = updatedOrders.map((o) => (o.id === offlineOrder.id ? { ...o, syncedWithServer: true } : o));
-    });
+    this.isSyncingOffline = true;
+    try {
+      const result = await uploadOfflineQueue(queue, async (ordersBatch) => {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'SYNC_OFFLINE_ORDERS', orders: ordersBatch }),
+        });
+        if (!res.ok) return { ok: false };
+        const json = await res.json().catch(() => ({}));
+        return {
+          ok: Boolean(json?.success),
+          syncedIds: Array.isArray(json?.syncedIds) ? json.syncedIds : undefined,
+        };
+      });
 
-    this.state = {
-      ...this.state,
-      orders: updatedOrders,
-      offlineQueue: [],
-    };
+      if (!result.networkReachable || result.syncedIds.length === 0) {
+        this.state = {
+          ...this.state,
+          isOnline: result.networkReachable ? this.state.isOnline : false,
+        };
+        this.persist();
+        return { syncedCount: 0, remainingCount: this.state.offlineQueue.length };
+      }
 
-    this.logAudit('OFFLINE_SYNC', 'SyncQueue', 'batch', `Synchronized ${queue.length} offline orders with cloud server.`);
-    this.showNotification('Sync Complete', `Synchronized ${queue.length} pending offline orders`, 'success');
-    this.persist();
+      const syncedSet = new Set(result.syncedIds);
+      const updatedOrders = this.state.orders.map((o) =>
+        syncedSet.has(o.id) ? { ...o, syncedWithServer: true } : o
+      );
+      const remainingQueue = reconcileSyncedQueue(this.state.offlineQueue, syncedSet);
+
+      this.state = {
+        ...this.state,
+        isOnline: true,
+        orders: updatedOrders,
+        offlineQueue: remainingQueue,
+      };
+
+      this.logAudit(
+        'OFFLINE_SYNC',
+        'SyncQueue',
+        'batch',
+        `Synchronized ${result.syncedIds.length} offline orders with cloud server.`
+      );
+      this.showNotification(
+        'Back Online • Sync Complete',
+        `Synced ${result.syncedIds.length} offline ${result.syncedIds.length === 1 ? 'order' : 'orders'} stored on this PC`,
+        'success'
+      );
+      this.persist();
+      return { syncedCount: result.syncedIds.length, remainingCount: remainingQueue.length };
+    } finally {
+      this.isSyncingOffline = false;
+    }
   }
 
   // --- Purchase Manager Workflow (Module 7) ---

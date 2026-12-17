@@ -17,7 +17,10 @@ import {
   Trash2,
   X,
   Sparkles,
-  Send
+  Send,
+  Wifi,
+  WifiOff,
+  RefreshCw
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
@@ -41,7 +44,9 @@ export const BillingModule: React.FC = () => {
     customers, 
     outlets, 
     currentOutletId, 
-    currentUser 
+    currentUser,
+    isOnline,
+    offlineQueue
   } = useRestroStore();
 
   const currentOutlet = outlets.find((o) => o.id === currentOutletId) || outlets[0];
@@ -615,6 +620,55 @@ export const BillingModule: React.FC = () => {
             >
               <Bell className={`w-3.5 h-3.5 ${audioStatus === 'tested' ? 'animate-bounce text-white' : 'text-[#5c040e]'}`} />
               <span>{audioStatus === 'tested' ? '🔔 Sound Playing!' : '🔊 Test Sound'}</span>
+            </button>
+
+            {/* Offline PC Storage & Auto-Sync Status Pill */}
+            <button
+              type="button"
+              onClick={() => {
+                if (isOnline && offlineQueue.length > 0) {
+                  void restroStore.syncOfflineTransactions();
+                } else {
+                  restroStore.showNotification(
+                    isOnline ? 'Online & Synced' : 'Offline Mode Active',
+                    isOnline
+                      ? 'All bills & orders are synced with server and backed up on this PC.'
+                      : `No internet — ${offlineQueue.length} order(s) safely saved on this PC and will sync automatically when internet returns.`,
+                    isOnline ? 'info' : 'warn'
+                  );
+                }
+              }}
+              title={
+                isOnline
+                  ? offlineQueue.length > 0
+                    ? `Click to sync ${offlineQueue.length} offline order(s) saved on PC`
+                    : 'Connected & synced to cloud + PC local backup'
+                  : 'Offline mode: billing continues & saves locally on PC until internet returns'
+              }
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                !isOnline
+                  ? 'bg-rose-50 border-rose-300 text-rose-700 animate-pulse'
+                  : offlineQueue.length > 0
+                  ? 'bg-amber-100 border-amber-400 text-[#5c040e]'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              }`}
+            >
+              {!isOnline ? (
+                <>
+                  <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                  <span>Offline • Saved on PC ({offlineQueue.length})</span>
+                </>
+              ) : offlineQueue.length > 0 ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                  <span>Sync {offlineQueue.length} Pending</span>
+                </>
+              ) : (
+                <>
+                  <Wifi className="w-3.5 h-3.5 shrink-0" />
+                  <span>Online</span>
+                </>
+              )}
             </button>
           </div>
 

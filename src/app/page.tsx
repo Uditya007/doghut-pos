@@ -116,6 +116,9 @@ export default function RestroFlowMain() {
         restroStore.switchUser(savedId);
       }
     }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   }, []);
 
   const handleLoginSuccess = (user: User, rememberTerminal: boolean) => {
@@ -130,10 +133,11 @@ export default function RestroFlowMain() {
     setAuthenticatedUserId(null);
   };
 
-  // Real-time bidirectional synchronization with server API (catches orders from mobile phones)
+  // Real-time bidirectional synchronization with server API (catches orders from mobile phones & auto-syncs offline queue)
   React.useEffect(() => {
     let isCancelled = false;
     let isPolling = false;
+    let consecutiveFailures = 0;
     const handledCalls = new Set<string>();
 
     const pollServer = async () => {
@@ -147,7 +151,22 @@ export default function RestroFlowMain() {
             'Pragma': 'no-cache',
           },
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          consecutiveFailures += 1;
+          if (consecutiveFailures >= 2 || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+            restroStore.setOnlineStatus(false, { skipSync: true });
+          }
+          return;
+        }
+
+        consecutiveFailures = 0;
+        const storeSnapshot = restroStore.getState();
+        if (!storeSnapshot.isOnline) {
+          restroStore.setOnlineStatus(true);
+        } else if (storeSnapshot.offlineQueue.length > 0) {
+          void restroStore.syncOfflineTransactions();
+        }
+
         const data = await res.json();
 
         if (isCancelled) return;
@@ -317,6 +336,10 @@ export default function RestroFlowMain() {
           }
         }
       } catch (err) {
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= 2 || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+          restroStore.setOnlineStatus(false, { skipSync: true });
+        }
       } finally {
         isPolling = false;
       }

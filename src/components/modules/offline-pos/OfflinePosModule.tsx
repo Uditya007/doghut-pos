@@ -91,12 +91,13 @@ export const OfflinePosModule: React.FC = () => {
     restroStore.showNotification('Offline Order Stored', `Order ${offlineOrderNum} queued in local storage`, 'warn');
   };
 
-  const handleForceSync = () => {
+  const handleForceSync = async () => {
     setIsSimulatingSync(true);
-    setTimeout(() => {
-      restroStore.syncOfflineTransactions();
+    try {
+      await restroStore.syncOfflineTransactions();
+    } finally {
       setIsSimulatingSync(false);
-    }, 1000);
+    }
   };
 
   return (

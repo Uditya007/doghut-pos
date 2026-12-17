@@ -365,6 +365,85 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, order: incomingOrder }, { headers: corsHeaders });
     }
 
+    if (body.action === 'SYNC_OFFLINE_ORDERS' && Array.isArray(body.orders)) {
+      const incomingList: Order[] = body.orders;
+      const syncedIds: string[] = [];
+
+      // Process oldest-first so sequential updates/settlements land cleanly
+      const ordered = [...incomingList].sort(
+        (a, b) => new Date(a.updatedAt || a.createdAt || 0).getTime() - new Date(b.updatedAt || b.createdAt || 0).getTime()
+      );
+
+      for (const rawOrd of ordered) {
+        if (!rawOrd?.id) continue;
+        const canonicalTable =
+          normalizeTableNumber(rawOrd.tableNumber) || normalizeTableNumber(rawOrd.tableId);
+        const matchedTable = canonicalTable
+          ? data.tables.find((tbl) =>
+              isOrderForTable(
+                { tableId: rawOrd.tableId, tableNumber: canonicalTable, orderType: rawOrd.orderType },
+                tbl
+              )
+            )
+          : undefined;
+
+        const normalizedOrder: Order = {
+          ...rawOrd,
+          tableId: matchedTable?.id || rawOrd.tableId,
+          tableNumber: matchedTable?.number || canonicalTable || rawOrd.tableNumber,
+          syncedWithServer: true,
+        };
+
+        const existingIdx = data.orders.findIndex((o) => o.id === normalizedOrder.id);
+        if (existingIdx > -1) {
+          const existingTs = new Date(data.orders[existingIdx].updatedAt || 0).getTime();
+          const incomingTs = new Date(normalizedOrder.updatedAt || 0).getTime();
+          if (incomingTs >= existingTs || normalizedOrder.status === 'CANCELLED' || normalizedOrder.isPaid) {
+            data.orders[existingIdx] = normalizedOrder;
+          }
+        } else {
+          data.orders.unshift(normalizedOrder);
+        }
+
+        await upsertOrderToSupabase(normalizedOrder);
+        syncedIds.push(normalizedOrder.id);
+      }
+
+      // Reconcile all table statuses deterministically after offline batch upsert
+      const activeOrders = data.orders.filter(
+        (o) => o.status !== 'PAID' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED'
+      );
+      data.tables = data.tables.map((tbl) => {
+        const matchingActive = activeOrders.find((o) => isOrderForTable(o, tbl));
+        if (matchingActive) {
+          return {
+            ...tbl,
+            status: matchingActive.status === 'BILLED' ? ('BILL_PRINTED' as const) : ('OCCUPIED' as const),
+            currentOrderId: matchingActive.id,
+            occupiedSince: tbl.occupiedSince || matchingActive.createdAt || new Date().toISOString(),
+          };
+        }
+        return {
+          ...tbl,
+          status: 'AVAILABLE' as const,
+          currentOrderId: undefined,
+          occupiedSince: undefined,
+        };
+      });
+
+      data.lastUpdated = new Date().toISOString();
+      await saveServerData(data);
+
+      return NextResponse.json(
+        {
+          success: true,
+          syncedIds,
+          count: syncedIds.length,
+        },
+        { headers: corsHeaders }
+      );
+    }
+
     if (body.action === 'SYNC_FROM_POS') {
       if (body.orders) data.orders = body.orders;
       if (body.tables) data.tables = body.tables;
