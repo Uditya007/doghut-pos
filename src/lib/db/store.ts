@@ -23,6 +23,12 @@ import {
   saveSnapshotToIndexedDB,
   uploadOfflineQueue,
 } from '@/lib/offline-sync';
+import {
+  applyBusinessProfile,
+  BusinessProfileInput,
+  parsePosBackupJson,
+  updateStaffUser,
+} from '@/lib/business-profile';
 
 export interface AppState {
   tenant: Tenant;
@@ -1151,6 +1157,166 @@ class Store {
     );
     this.state = { ...this.state, products: updated };
     this.persist();
+  }
+
+  // --- Commercial White-Label Setup, Staff PINs & PC Backup ---
+  public updateBusinessProfile(input: BusinessProfileInput) {
+    const { tenant, outlets } = applyBusinessProfile(
+      this.state.tenant,
+      this.state.outlets,
+      this.state.currentOutletId,
+      input
+    );
+
+    this.state = {
+      ...this.state,
+      tenant,
+      outlets,
+    };
+
+    this.logAudit(
+      'BUSINESS_PROFILE_UPDATED',
+      'Outlet',
+      this.state.currentOutletId,
+      `Updated brand "${tenant.name}", GSTIN: ${tenant.gstin}`
+    );
+    this.showNotification(
+      'Company & Bill Settings Saved',
+      `${tenant.name} branding, GSTIN & FSSAI updated across bills & POS.`,
+      'success'
+    );
+    this.persist();
+  }
+
+  public updateStaffCredentials(userId: string, updates: { name?: string; pin?: string; phone?: string }) {
+    const updatedUsers = updateStaffUser(this.state.users, userId, updates);
+    const updatedCurrent =
+      updatedUsers.find((u) => u.id === this.state.currentUser.id) || this.state.currentUser;
+
+    this.state = {
+      ...this.state,
+      users: updatedUsers,
+      currentUser: updatedCurrent,
+    };
+
+    this.logAudit('STAFF_UPDATED', 'User', userId, `Updated credentials for ${updates.name || userId}`);
+    this.showNotification('Staff Credentials Updated', 'Staff name & 4-digit passcode saved.', 'success');
+    this.persist();
+  }
+
+  public prepareCleanClientDatabase(
+    input: BusinessProfileInput,
+    options?: { clearMenu?: boolean; clearCustomers?: boolean; adminName?: string; adminPin?: string }
+  ) {
+    const { tenant, outlets } = applyBusinessProfile(
+      this.state.tenant,
+      this.state.outlets,
+      this.state.currentOutletId,
+      input
+    );
+
+    let updatedUsers = this.state.users;
+    if (options?.adminName || options?.adminPin) {
+      const ownerId = updatedUsers.find((u) => u.role === 'BUSINESS_OWNER')?.id || updatedUsers[0]?.id;
+      if (ownerId) {
+        updatedUsers = updateStaffUser(updatedUsers, ownerId, {
+          name: options.adminName,
+          pin: options.adminPin,
+        });
+      }
+    }
+
+    const cleanTables = this.state.tables.map((t) => ({
+      ...t,
+      status: 'AVAILABLE' as const,
+      currentOrderId: undefined,
+      occupiedSince: undefined,
+    }));
+
+    this.state = {
+      ...this.state,
+      tenant,
+      outlets,
+      users: updatedUsers,
+      currentUser: updatedUsers[0] || this.state.currentUser,
+      tables: cleanTables,
+      orders: [],
+      offlineQueue: [],
+      inventory: [],
+      purchaseOrders: [],
+      currentShift: null,
+      customers: options?.clearCustomers ? [] : this.state.customers,
+      products: options?.clearMenu ? [] : this.state.products,
+      auditLogs: [],
+    };
+
+    this.logAudit(
+      'CLIENT_ONBOARDING_RESET',
+      'Tenant',
+      tenant.id,
+      `Initialized clean commercial POS database for ${tenant.name}`
+    );
+    this.showNotification(
+      'Ready for New Client',
+      `Clean POS initialized for ${tenant.name}. Old orders & test bills cleared.`,
+      'success'
+    );
+    this.persist();
+  }
+
+  public exportBackupSnapshot(): string {
+    return JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        schemaVersion: 'RESTROFLOW_COMMERCIAL_V1',
+        ...this.state,
+        notification: null,
+      },
+      null,
+      2
+    );
+  }
+
+  public importBackupSnapshot(rawJson: string): { ok: boolean; error?: string } {
+    const check = parsePosBackupJson(rawJson);
+    if (!check.ok || !check.parsed) {
+      return { ok: false, error: check.error };
+    }
+
+    const parsed = check.parsed;
+    this.state = {
+      ...this.state,
+      tenant: parsed.tenant,
+      outlets: parsed.outlets,
+      currentOutletId: parsed.currentOutletId || parsed.outlets[0].id,
+      users: Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users : this.state.users,
+      currentUser:
+        (Array.isArray(parsed.users) && parsed.users[0]) || this.state.currentUser,
+      floors: Array.isArray(parsed.floors) ? parsed.floors : this.state.floors,
+      tables: parsed.tables,
+      categories: Array.isArray(parsed.categories) ? parsed.categories : this.state.categories,
+      products: parsed.products,
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : this.state.inventory,
+      recipes: Array.isArray(parsed.recipes) ? parsed.recipes : this.state.recipes,
+      suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : this.state.suppliers,
+      purchaseOrders: Array.isArray(parsed.purchaseOrders) ? parsed.purchaseOrders : this.state.purchaseOrders,
+      customers: Array.isArray(parsed.customers) ? parsed.customers : this.state.customers,
+      orders: parsed.orders,
+      currentShift: parsed.currentShift ?? this.state.currentShift,
+      campaigns: Array.isArray(parsed.campaigns) ? parsed.campaigns : this.state.campaigns,
+      auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : this.state.auditLogs,
+      offlineQueue: Array.isArray(parsed.offlineQueue) ? parsed.offlineQueue : [],
+      notification: null,
+    };
+
+    this.logAudit('BACKUP_RESTORED', 'Tenant', this.state.tenant.id, 'Restored POS database from PC backup file');
+    this.showNotification(
+      'Backup Restored',
+      `Restored data for ${this.state.tenant.name} (${this.state.orders.length} orders)`,
+      'success'
+    );
+    this.persist();
+    return { ok: true };
   }
 
   // --- Audit Logging ---

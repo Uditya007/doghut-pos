@@ -49,7 +49,13 @@ export default function RestroFlowMain() {
   const remoteOrderIdsRef = useRef<Set<string>>(new Set());
   const posBellEnabledRef = useRef(posBellEnabled);
   posBellEnabledRef.current = posBellEnabled;
-  const { notification, users, currentUser, orders } = useRestroStore();
+  const { notification, users, currentUser, orders, tenant } = useRestroStore();
+
+  React.useEffect(() => {
+    if (typeof document !== 'undefined' && tenant?.name) {
+      document.title = `${tenant.name} POS | Restaurant Operating System`;
+    }
+  }, [tenant?.name]);
 
   const pendingPosRingOrders = useMemo(
     () =>
@@ -379,6 +385,7 @@ export default function RestroFlowMain() {
       <PosLoginScreen
         users={users}
         defaultUserId={currentUser?.id}
+        brandName={tenant?.name}
         onLoginSuccess={handleLoginSuccess}
       />
     );

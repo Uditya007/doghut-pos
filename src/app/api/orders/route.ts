@@ -12,9 +12,11 @@ import {
   upsertOrderToSupabase,
 } from '@/lib/supabase-server';
 
-const DATA_FILE = process.env.VERCEL
-  ? path.join('/tmp', 'restroflow_orders.json')
-  : path.join(process.cwd(), 'data', 'server_orders.json');
+const DATA_FILE =
+  process.env.POS_DATA_FILE ||
+  (process.env.VERCEL
+    ? path.join('/tmp', 'restroflow_orders.json')
+    : path.join(process.cwd(), 'data', 'server_orders.json'));
 
 interface ServerData {
   orders: Order[];

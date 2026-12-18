@@ -58,8 +58,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenProfileModal,
   onLockTerminal
 }) => {
-  const { offlineQueue } = useRestroStore();
+  const { offlineQueue, tenant } = useRestroStore();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
+  const isCustomBrand = Boolean(tenant?.name && tenant.name.trim() !== 'दोghut');
 
   const navItems: NavItem[] = [
     { id: 'billing', label: 'Menu', icon: UtensilsCrossed },
@@ -93,19 +94,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* Desktop Left Sidebar */}
       <aside className="hidden md:flex w-[84px] bg-[#5c040e] border-r border-[#42030a] flex-col items-center py-4 shrink-0 select-none z-30 shadow-md">
-        {/* दोghut Brand Logo */}
+        {/* Dynamic Brand Logo (DoGhut logo for default, customizable white-label badge for client companies) */}
         <div className="mb-4 flex items-center justify-center px-2">
           <button
             type="button"
             onClick={() => onSelectModule('billing')}
-            title="दोghut POS"
+            title={`${tenant?.name || 'दोghut'} POS`}
             className="w-full py-1.5 px-1.5 rounded-2xl bg-[#f5f0e8]/10 hover:bg-[#f5f0e8]/20 border border-[#f5f0e8]/15 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
           >
-            <img
-              src="/doghut-logo-transparent.png"
-              alt="दोghut"
-              className="h-7 w-auto object-contain"
-            />
+            {isCustomBrand ? (
+              <span className="text-[11px] font-black text-[#f5f0e8] leading-tight text-center px-1 line-clamp-2">
+                {tenant.name}
+              </span>
+            ) : (
+              <img
+                src="/doghut-logo-transparent.png"
+                alt="दोghut"
+                className="h-7 w-auto object-contain"
+              />
+            )}
           </button>
         </div>
 

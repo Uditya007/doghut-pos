@@ -19,14 +19,17 @@ import { unlockAudio } from '@/lib/hardware/sound-effects';
 interface PosLoginScreenProps {
   users: User[];
   defaultUserId?: string;
+  brandName?: string;
   onLoginSuccess: (user: User, rememberTerminal: boolean) => void;
 }
 
 export const PosLoginScreen: React.FC<PosLoginScreenProps> = ({
   users,
   defaultUserId,
+  brandName = 'दोghut',
   onLoginSuccess,
 }) => {
+  const isCustomBrand = Boolean(brandName && brandName.trim() !== 'दोghut');
   const [selectedUserId, setSelectedUserId] = useState<string>(
     defaultUserId || users[0]?.id || ''
   );
@@ -121,11 +124,17 @@ export const PosLoginScreen: React.FC<PosLoginScreenProps> = ({
           <div className="space-y-3 md:space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="px-2.5 py-1 md:px-3 md:py-1.5 rounded-2xl bg-[#f5f0e8]/10 border border-[#f5f0e8]/20 inline-flex items-center">
-                <img
-                  src="/doghut-logo-transparent.png"
-                  alt="दोghut"
-                  className="h-6 md:h-8 w-auto object-contain"
-                />
+                {isCustomBrand ? (
+                  <span className="text-sm font-black tracking-tight text-[#f5f0e8] px-1">
+                    {brandName}
+                  </span>
+                ) : (
+                  <img
+                    src="/doghut-logo-transparent.png"
+                    alt="दोghut"
+                    className="h-6 md:h-8 w-auto object-contain"
+                  />
+                )}
               </div>
 
               <div className="flex items-center gap-2">
@@ -145,7 +154,7 @@ export const PosLoginScreen: React.FC<PosLoginScreenProps> = ({
 
             <div className="hidden md:block">
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                दोghut POS Sign In
+                {brandName} POS Sign In
               </h1>
               <p className="text-xs text-[#f5f0e8]/80 mt-1">
                 Select your operator account and enter your 4-digit staff PIN to open billing, orders, and reports.

@@ -1,7 +1,7 @@
 {
-  "name": "doghut-pos-desktop",
+  "name": "restroflow-pos-desktop",
   "version": "1.0.0",
-  "description": "DoGhut POS Standalone Windows Desktop Application",
+  "description": "Standalone Commercial Restaurant POS Windows Desktop Application",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -14,9 +14,10 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "com.doghut.pos",
-    "productName": "DoGhut POS",
-    "copyright": "Copyright (c) 2026 DoGhut",
+    "appId": "com.restroflow.commercial.pos",
+    "productName": "RestroFlow POS",
+    "copyright": "Copyright (c) 2026 RestroFlow Commercial POS",
+    "afterPack": "./after-pack.js",
     "directories": {
       "output": "dist",
       "buildResources": "assets"
@@ -26,6 +27,15 @@
       "preload.js",
       "offline.html",
       "assets/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "server",
+        "to": "server",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "win": {
       "target": [
@@ -50,11 +60,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "DoGhut POS",
-      "artifactName": "DoGhut-POS-Setup-${version}.exe"
+      "shortcutName": "RestroFlow POS",
+      "artifactName": "RestroFlow-POS-Setup-${version}.exe"
     },
     "portable": {
-      "artifactName": "DoGhut-POS-Portable-${version}.exe"
+      "artifactName": "RestroFlow-POS-Portable-${version}.exe"
     }
   }
 }

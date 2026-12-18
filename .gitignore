@@ -46,4 +46,5 @@ next-env.d.ts
 # windows desktop packaging artifacts & electron deps
 desktop/node_modules/
 desktop/dist/
+desktop/server/
 

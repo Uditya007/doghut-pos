@@ -1,12 +1,16 @@
 const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, shell, dialog } = require('electron');
+const { spawn } = require('node:child_process');
+const http = require('node:http');
+const net = require('node:net');
+const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const CLOUD_POS_URL = 'https://doghut-pos.vercel.app';
-const LOCAL_POS_URL = 'http://localhost:3000';
+const LOCAL_DEV_URL = 'http://localhost:3000';
 
 const DEFAULT_CONFIG = {
-  mode: 'cloud',
+  mode: 'embedded',
   customUrl: CLOUD_POS_URL,
   silentPrint: false,
   preferredPrinter: '',
@@ -22,9 +26,28 @@ let mainWindow = null;
 let tray = null;
 let isQuitting = false;
 let currentConfig = { ...DEFAULT_CONFIG };
+let embeddedServerProcess = null;
+let embeddedServerPort = 3000;
+let embeddedServerReadyUrl = null;
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'pos-desktop-config.json');
+}
+
+function getPosDataFilePath() {
+  return path.join(app.getPath('userData'), 'pos-data', 'server_orders.json');
+}
+
+function getEmbeddedServerDir() {
+  const packagedDir = process.resourcesPath ? path.join(process.resourcesPath, 'server') : null;
+  if (packagedDir && fs.existsSync(path.join(packagedDir, 'server.js'))) {
+    return packagedDir;
+  }
+  const localDevDir = path.join(__dirname, 'server');
+  if (fs.existsSync(path.join(localDevDir, 'server.js'))) {
+    return localDevDir;
+  }
+  return null;
 }
 
 function loadConfig() {
@@ -54,9 +77,127 @@ function saveConfig(nextConfig) {
 }
 
 function getTargetUrl(config = currentConfig) {
-  if (config.mode === 'local') return LOCAL_POS_URL;
+  if (config.mode === 'embedded' && embeddedServerReadyUrl) return embeddedServerReadyUrl;
+  if (config.mode === 'local') return LOCAL_DEV_URL;
+  if (config.mode === 'cloud') return CLOUD_POS_URL;
   if (config.mode === 'custom' && config.customUrl) return config.customUrl;
-  return CLOUD_POS_URL;
+  return embeddedServerReadyUrl || CLOUD_POS_URL;
+}
+
+function getLanAddresses() {
+  const nets = os.networkInterfaces();
+  const addresses = [];
+  for (const name of Object.keys(nets)) {
+    for (const netInfo of nets[name] || []) {
+      if (netInfo.family === 'IPv4' && !netInfo.internal) {
+        addresses.push(netInfo.address);
+      }
+    }
+  }
+  return addresses;
+}
+
+function findAvailablePort(preferredPort = 3000) {
+  return new Promise((resolve) => {
+    const tryListen = (portToTest, allowFallback) => {
+      const srv = net.createServer();
+      srv.unref();
+      srv.on('error', () => {
+        if (allowFallback) {
+          tryListen(0, false);
+        } else {
+          resolve(3789);
+        }
+      });
+      srv.listen(portToTest, '0.0.0.0', () => {
+        const addr = srv.address();
+        const chosen = typeof addr === 'object' && addr ? addr.port : 3000;
+        srv.close(() => resolve(chosen));
+      });
+    };
+    tryListen(preferredPort, true);
+  });
+}
+
+function waitForHttpReady(url, timeoutMs = 15000) {
+  const startedAt = Date.now();
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      const req = http.get(url, (res) => {
+        res.resume();
+        resolve(true);
+      });
+      req.on('error', () => {
+        if (Date.now() - startedAt > timeoutMs) {
+          reject(new Error('Embedded POS server startup timed out'));
+          return;
+        }
+        setTimeout(check, 250);
+      });
+      req.setTimeout(1000, () => {
+        req.destroy();
+      });
+    };
+    check();
+  });
+}
+
+async function ensureEmbeddedServerRunning() {
+  if (embeddedServerReadyUrl && embeddedServerProcess && !embeddedServerProcess.killed) {
+    return embeddedServerReadyUrl;
+  }
+
+  const serverDir = getEmbeddedServerDir();
+  if (!serverDir) {
+    return null;
+  }
+
+  const serverEntry = path.join(serverDir, 'server.js');
+  const port = await findAvailablePort(3000);
+  embeddedServerPort = port;
+
+  const dataFile = getPosDataFilePath();
+  fs.mkdirSync(path.dirname(dataFile), { recursive: true });
+
+  embeddedServerProcess = spawn(process.execPath, [serverEntry], {
+    cwd: serverDir,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      NODE_ENV: 'production',
+      PORT: String(port),
+      HOSTNAME: '0.0.0.0',
+      POS_DATA_FILE: dataFile,
+    },
+  });
+
+  embeddedServerProcess.stdout?.on('data', (chunk) => {
+    console.log('[POS Server]', chunk.toString().trim());
+  });
+  embeddedServerProcess.stderr?.on('data', (chunk) => {
+    console.error('[POS Server Err]', chunk.toString().trim());
+  });
+  embeddedServerProcess.on('exit', () => {
+    embeddedServerReadyUrl = null;
+    embeddedServerProcess = null;
+  });
+
+  const url = `http://127.0.0.1:${port}`;
+  await waitForHttpReady(url, 18000);
+  embeddedServerReadyUrl = url;
+  return url;
+}
+
+function stopEmbeddedServer() {
+  if (embeddedServerProcess && !embeddedServerProcess.killed) {
+    try {
+      embeddedServerProcess.kill();
+    } catch {}
+  }
+  embeddedServerProcess = null;
+  embeddedServerReadyUrl = null;
 }
 
 function getIconPath() {
@@ -76,6 +217,7 @@ function applyLoginItemSetting(enabled) {
 }
 
 function buildAppMenu() {
+  const hasEmbedded = Boolean(getEmbeddedServerDir());
   const template = [
     {
       label: 'POS',
@@ -94,7 +236,16 @@ function buildAppMenu() {
         },
         { type: 'separator' },
         {
-          label: 'Exit DoGhut POS',
+          label: 'Open PC Data Folder (Database)',
+          click: () => {
+            const folder = path.dirname(getPosDataFilePath());
+            fs.mkdirSync(folder, { recursive: true });
+            shell.openPath(folder);
+          },
+        },
+        { type: 'separator' },
+        {
+          label: 'Exit POS',
           accelerator: 'CmdOrCtrl+Q',
           click: () => {
             isQuitting = true;
@@ -106,6 +257,21 @@ function buildAppMenu() {
     {
       label: 'Connection',
       submenu: [
+        ...(hasEmbedded
+          ? [
+              {
+                label: 'Standalone PC Server (Offline Ready — Built-in)',
+                type: 'radio',
+                checked: currentConfig.mode === 'embedded',
+                click: async () => {
+                  saveConfig({ ...currentConfig, mode: 'embedded' });
+                  await ensureEmbeddedServerRunning().catch(() => {});
+                  loadTargetInWindow();
+                  refreshMenus();
+                },
+              },
+            ]
+          : []),
         {
           label: 'Live Cloud POS (doghut-pos.vercel.app)',
           type: 'radio',
@@ -117,7 +283,7 @@ function buildAppMenu() {
           },
         },
         {
-          label: 'Local POS Server (localhost:3000)',
+          label: 'Local External Server (localhost:3000)',
           type: 'radio',
           checked: currentConfig.mode === 'local',
           click: () => {
@@ -127,6 +293,26 @@ function buildAppMenu() {
           },
         },
         { type: 'separator' },
+        {
+          label: 'Show Shop Wi-Fi Links (Kitchen & QR Phones)',
+          click: () => {
+            const base =
+              currentConfig.mode === 'embedded' && embeddedServerReadyUrl
+                ? (() => {
+                    const ips = getLanAddresses();
+                    return ips.length > 0
+                      ? `http://${ips[0]}:${embeddedServerPort}`
+                      : embeddedServerReadyUrl;
+                  })()
+                : getTargetUrl().replace(/\/$/, '');
+            dialog.showMessageBox(mainWindow, {
+              type: 'info',
+              title: 'Shop Wi-Fi Links for Phones & Kitchen Tablet',
+              message: `Use these links on any phone or tablet connected to the same Wi-Fi:`,
+              detail: `Kitchen Display:\n${base}/kitchen\n\nCustomer Table 1 QR Link:\n${base}/order/T-1\n\nPC Data File:\n${getPosDataFilePath()}`,
+            });
+          },
+        },
         {
           label: 'Open Customer Portal (Table 1) in Browser',
           click: () => shell.openExternal(`${getTargetUrl().replace(/\/$/, '')}/order/T-1`),
@@ -198,13 +384,19 @@ function buildAppMenu() {
 
 function buildTrayMenu() {
   if (!tray) return;
+  const modeLabel =
+    currentConfig.mode === 'embedded'
+      ? `Standalone PC (${embeddedServerPort})`
+      : currentConfig.mode === 'local'
+      ? 'Local Server'
+      : 'Live Cloud';
   const menu = Menu.buildFromTemplate([
     {
-      label: 'Open DoGhut POS',
+      label: 'Open POS Terminal',
       click: () => showMainWindow(),
     },
     {
-      label: `Mode: ${currentConfig.mode === 'local' ? 'Local Server' : 'Live Cloud'}`,
+      label: `Mode: ${modeLabel}`,
       enabled: false,
     },
     { type: 'separator' },
@@ -216,7 +408,7 @@ function buildTrayMenu() {
       },
     },
     {
-      label: 'Exit DoGhut POS',
+      label: 'Exit POS',
       click: () => {
         isQuitting = true;
         app.quit();
@@ -238,8 +430,16 @@ function showMainWindow() {
   mainWindow.focus();
 }
 
-function loadTargetInWindow() {
+async function loadTargetInWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (currentConfig.mode === 'embedded') {
+    try {
+      await ensureEmbeddedServerRunning();
+      refreshMenus();
+    } catch (err) {
+      console.error('Embedded server failed to boot:', err);
+    }
+  }
   const url = getTargetUrl();
   mainWindow.loadURL(url).catch((err) => {
     console.error('Failed to load target URL:', url, err);
@@ -251,7 +451,7 @@ function createTray() {
   if (!iconPath) return;
   const icon = nativeImage.createFromPath(iconPath);
   tray = new Tray(icon.resize({ width: 16, height: 16 }));
-  tray.setToolTip('DoGhut POS Terminal');
+  tray.setToolTip('RestroFlow POS Terminal');
   tray.on('double-click', () => showMainWindow());
   buildTrayMenu();
 }
@@ -263,7 +463,7 @@ function createMainWindow() {
     height: bounds.height,
     minWidth: 960,
     minHeight: 680,
-    title: 'दोghut POS — Desktop Terminal',
+    title: 'POS — Commercial Desktop Terminal',
     icon: getIconPath(),
     backgroundColor: '#f5f0e8',
     autoHideMenuBar: false,
@@ -294,12 +494,16 @@ function createMainWindow() {
     }
   });
 
-  // Allow customer portal/external links to open cleanly in default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
-      const targetHost = new URL(getTargetUrl()).host;
-      const destHost = new URL(url).host;
-      if (destHost !== targetHost || url.includes('/order/')) {
+      try {
+        const targetHost = new URL(getTargetUrl()).host;
+        const destHost = new URL(url).host;
+        if (destHost !== targetHost || url.includes('/order/')) {
+          shell.openExternal(url);
+          return { action: 'deny' };
+        }
+      } catch {
         shell.openExternal(url);
         return { action: 'deny' };
       }
@@ -307,7 +511,6 @@ function createMainWindow() {
     return { action: 'allow' };
   });
 
-  // Crash recovery: automatically reload the POS terminal if renderer crashes
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     console.error('POS renderer process gone:', details);
     setTimeout(() => {
@@ -317,14 +520,13 @@ function createMainWindow() {
     }, 1200);
   });
 
-  // Show branded offline/reconnect page if server/internet is unreachable
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, _errorDescription, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     if (validatedURL && validatedURL.startsWith('file://')) return;
     mainWindow.loadFile(path.join(__dirname, 'offline.html')).catch(() => {});
   });
 
-  loadTargetInWindow();
+  void loadTargetInWindow();
 }
 
 async function printHtmlDocument(html, options = {}) {
@@ -381,6 +583,7 @@ function registerIpcHandlers() {
       ...currentConfig,
       targetUrl: getTargetUrl(),
       version: app.getVersion(),
+      dataFile: getPosDataFilePath(),
     };
   });
 
@@ -395,19 +598,22 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('doghut:retry-main', async () => {
-    loadTargetInWindow();
+    await loadTargetInWindow();
     return true;
   });
 
   ipcMain.handle('doghut:switch-mode', async (_event, { mode, customUrl }) => {
     const next = {
       ...currentConfig,
-      mode: mode === 'local' || mode === 'custom' ? mode : 'cloud',
+      mode:
+        mode === 'embedded' || mode === 'local' || mode === 'custom' || mode === 'cloud'
+          ? mode
+          : 'embedded',
       customUrl: customUrl || currentConfig.customUrl,
     };
     saveConfig(next);
     refreshMenus();
-    loadTargetInWindow();
+    await loadTargetInWindow();
     return next;
   });
 }
@@ -420,8 +626,11 @@ if (!gotSingleInstanceLock) {
     showMainWindow();
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     currentConfig = loadConfig();
+    if (!getEmbeddedServerDir() && currentConfig.mode === 'embedded') {
+      currentConfig.mode = 'cloud';
+    }
     applyLoginItemSetting(currentConfig.launchAtLogin);
     registerIpcHandlers();
     createTray();
@@ -431,6 +640,7 @@ if (!gotSingleInstanceLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    stopEmbeddedServer();
   });
 
   app.on('window-all-closed', () => {
@@ -443,6 +653,6 @@ if (!gotSingleInstanceLock) {
 process.on('uncaughtException', (err) => {
   console.error('Desktop main uncaughtException:', err);
   if (!app.isReady()) {
-    dialog.showErrorBox('DoGhut POS Startup Error', err.message || String(err));
+    dialog.showErrorBox('POS Startup Error', err.message || String(err));
   }
 });
