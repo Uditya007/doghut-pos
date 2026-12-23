@@ -205,6 +205,48 @@ class Store {
               };
             });
           }
+          // Sync latest DoGhut menu categories & items (keeps any custom user items untouched)
+          if (Array.isArray(parsed.categories)) {
+            const catIds = new Set(parsed.categories.map((c: any) => c.id));
+            INITIAL_CATEGORIES.forEach((cat) => {
+              if (!catIds.has(cat.id)) {
+                parsed.categories.push(cat);
+              }
+            });
+          }
+          if (Array.isArray(parsed.products)) {
+            const updatedDumTea = INITIAL_PRODUCTS.find((p) => p.id === 'prod-dg-01');
+            parsed.products = parsed.products.map((p: any) => {
+              if (
+                p.id === 'prod-dg-01' &&
+                updatedDumTea &&
+                (p.basePrice === 40 || p.imageUrl?.includes('unsplash.com'))
+              ) {
+                return {
+                  ...p,
+                  basePrice: updatedDumTea.basePrice,
+                  taxInclusive: false,
+                  imageUrl: updatedDumTea.imageUrl,
+                  description: updatedDumTea.description,
+                };
+              }
+              return p;
+            });
+            const existingProdIds = new Set(parsed.products.map((p: any) => p.id));
+            const newMenuIds = new Set([
+              'prod-dg-08',
+              'prod-dg-09',
+              'prod-dg-10',
+              'prod-dg-11',
+              'prod-dg-12',
+              'prod-dg-13',
+            ]);
+            INITIAL_PRODUCTS.forEach((item) => {
+              if (newMenuIds.has(item.id) && !existingProdIds.has(item.id)) {
+                parsed.products.push(item);
+              }
+            });
+          }
           return {
             ...parsed,
             isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
