@@ -26,6 +26,7 @@ import {
 import {
   applyBusinessProfile,
   BusinessProfileInput,
+  migrateDefaultOwnerName,
   parsePosBackupJson,
   updateStaffUser,
 } from '@/lib/business-profile';
@@ -168,6 +169,11 @@ class Store {
             parsed.users = parsed.users.map((u: any) =>
               legacyDefaultPins.has(u.pin) ? { ...u, pin: '1234' } : u
             );
+            const migratedOwner = migrateDefaultOwnerName(parsed.users, parsed.currentUser);
+            parsed.users = migratedOwner.users;
+            if (migratedOwner.currentUser) {
+              parsed.currentUser = migratedOwner.currentUser;
+            }
           }
           if (parsed.currentUser && legacyDefaultPins.has(parsed.currentUser.pin)) {
             parsed.currentUser = { ...parsed.currentUser, pin: '1234' };

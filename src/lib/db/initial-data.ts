@@ -81,7 +81,7 @@ export const INITIAL_OUTLETS: Outlet[] = [
 export const INITIAL_USERS: User[] = [
   {
     id: 'usr-owner-01',
-    name: 'Vikram Malhotra',
+    name: 'Mujeeb',
     email: 'vikram@saffronbistro.in',
     role: 'BUSINESS_OWNER',
     phone: '+91 98111 22334',

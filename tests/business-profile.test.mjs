@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyBusinessProfile,
+  migrateDefaultOwnerName,
   parsePosBackupJson,
   updateStaffUser,
 } from '../src/lib/business-profile.ts';
@@ -63,6 +64,27 @@ test('Commercial white-label profile update, staff PIN management, and backup va
     sgstRate: 2.5,
     serviceChargePercentage: 0,
     isServiceChargeEnabled: false,
+  });
+
+  test('default owner name migrates without changing custom owner or other staff names', () => {
+    const owner = {
+      id: 'usr-owner-01',
+      name: 'Vikram Malhotra',
+      email: 'owner@example.test',
+      role: 'BUSINESS_OWNER',
+      phone: '9999999999',
+      outletId: 'out-1',
+      pin: '1234',
+    };
+    const manager = { ...owner, id: 'usr-mgr-01', name: 'Rajesh Kumar', role: 'OUTLET_MANAGER' };
+    const migrated = migrateDefaultOwnerName([owner, manager], owner);
+
+    assert.equal(migrated.users[0].name, 'Mujeeb');
+    assert.equal(migrated.currentUser?.name, 'Mujeeb');
+    assert.equal(migrated.users[1].name, 'Rajesh Kumar');
+
+    const customOwner = { ...owner, name: 'Custom Owner' };
+    assert.equal(migrateDefaultOwnerName([customOwner], customOwner).users[0].name, 'Custom Owner');
   });
 
   assert.equal(tenant.name, 'Spice Villa Cafe');

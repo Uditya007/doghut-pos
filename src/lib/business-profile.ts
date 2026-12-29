@@ -104,6 +104,24 @@ export function updateStaffUser(
   });
 }
 
+export function migrateDefaultOwnerName(
+  users: User[],
+  currentUser?: User
+): { users: User[]; currentUser?: User } {
+  const isDefaultOwner = (user: User) =>
+    user.id === 'usr-owner-01' &&
+    user.role === 'BUSINESS_OWNER' &&
+    user.name === 'Vikram Malhotra';
+
+  return {
+    users: users.map((user) => (isDefaultOwner(user) ? { ...user, name: 'Mujeeb' } : user)),
+    currentUser:
+      currentUser && isDefaultOwner(currentUser)
+        ? { ...currentUser, name: 'Mujeeb' }
+        : currentUser,
+  };
+}
+
 export interface BackupValidationResult {
   ok: boolean;
   error?: string;
