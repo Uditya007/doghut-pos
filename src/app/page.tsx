@@ -45,6 +45,7 @@ export default function RestroFlowMain() {
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [authenticatedUserId, setAuthenticatedUserId] = useState<string | null>(null);
+  const [menuProductToEditId, setMenuProductToEditId] = useState<string | null>(null);
   const [posBellEnabled, setPosBellEnabled] = useState(true);
   const remoteOrderIdsRef = useRef<Set<string>>(new Set());
   const posBellEnabledRef = useRef(posBellEnabled);
@@ -537,11 +538,23 @@ export default function RestroFlowMain() {
 
         {/* Dynamic Module Content View */}
         <main className="flex-1 flex flex-col min-w-0 overflow-y-auto md:overflow-hidden pb-16 md:pb-0">
-          {activeModule === 'billing' && <BillingModule />}
+          {activeModule === 'billing' && (
+            <BillingModule
+              onEditMenuProduct={(productId) => {
+                setMenuProductToEditId(productId);
+                setActiveModule('menu');
+              }}
+            />
+          )}
           {activeModule === 'inventory' && <InventoryModule />}
           {activeModule === 'online-ordering' && <OnlineOrderingModule />}
           {activeModule === 'reporting' && <ReportingModule />}
-          {activeModule === 'menu' && <MenuModule />}
+          {activeModule === 'menu' && (
+            <MenuModule
+              productToEditId={menuProductToEditId}
+              onProductEditHandled={() => setMenuProductToEditId(null)}
+            />
+          )}
           {activeModule === 'crm' && <CrmModule />}
           {activeModule === 'purchase' && <PurchaseModule />}
           {activeModule === 'offline-pos' && <OfflinePosModule />}

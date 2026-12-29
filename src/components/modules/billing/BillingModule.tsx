@@ -33,8 +33,13 @@ import { TableQRStandeeModal } from '@/components/common/TableQRStandeeModal';
 import { playOrderBellSound, unlockAudio } from '@/lib/hardware/sound-effects';
 import { getTableOccupancySummary, isOrderForTable, normalizeTableNumber, resolveTableFromParam } from '@/lib/table-utils';
 import { buildAcceptedOrderUpdate, isOrderPendingAcceptance } from '@/lib/order-alerts';
+import { canManageMenu } from '@/lib/menu-permissions';
 
-export const BillingModule: React.FC = () => {
+interface BillingModuleProps {
+  onEditMenuProduct?: (productId: string) => void;
+}
+
+export const BillingModule: React.FC<BillingModuleProps> = ({ onEditMenuProduct }) => {
   const { 
     floors, 
     tables, 
@@ -50,6 +55,7 @@ export const BillingModule: React.FC = () => {
   } = useRestroStore();
 
   const currentOutlet = outlets.find((o) => o.id === currentOutletId) || outlets[0];
+  const canEditMenu = canManageMenu(currentUser.role);
 
   // Active state: derive selectedTable strictly so T1 and T2 never overlap
   const [selectedTableNumber, setSelectedTableNumber] = useState<string>('T1');
@@ -1120,8 +1126,22 @@ export const BillingModule: React.FC = () => {
                 <div
                   key={prod.id}
                   onClick={() => handleItemClick(prod)}
-                  className="bg-[#fdfbf7] rounded-[22px] sm:rounded-[28px] p-3 sm:p-5 border border-[#e6d9cc] hover:border-[#5c040e]/40 hover:shadow-md transition-colors transition-shadow cursor-pointer flex flex-col items-center text-center group active:scale-[0.99]"
+                  className="relative bg-[#fdfbf7] rounded-[22px] sm:rounded-[28px] p-3 sm:p-5 border border-[#e6d9cc] hover:border-[#5c040e]/40 hover:shadow-md transition-colors transition-shadow cursor-pointer flex flex-col items-center text-center group active:scale-[0.99]"
                 >
+                  {canEditMenu && onEditMenuProduct && (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onEditMenuProduct(prod.id);
+                      }}
+                      className="absolute right-2 top-2 z-10 inline-flex min-h-9 items-center justify-center gap-1 rounded-full border border-[#dcb7bc] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#5c040e] shadow-sm transition-colors hover:bg-[#f6e8ea] sm:right-3 sm:top-3 sm:px-3 sm:text-xs"
+                      aria-label={`Edit ${prod.name}`}
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+                  )}
                   {/* Round Dish Food Image */}
                   <div className="w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-full overflow-hidden mb-3 sm:mb-4 shadow-sm group-hover:scale-105 transition-transform bg-[#f5f0e8] flex items-center justify-center">
                     <img

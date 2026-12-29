@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { 
-  Home, 
   LayoutGrid, 
   UtensilsCrossed, 
   ShoppingBag, 
@@ -14,12 +13,14 @@ import {
   Megaphone, 
   ChefHat, 
   Settings,
+  BookOpenCheck,
   User,
   Menu,
   X,
   Lock
 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
+import { canManageMenu } from '@/lib/menu-permissions';
 
 export type ActiveModule = 
   | 'billing'
@@ -58,12 +59,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenProfileModal,
   onLockTerminal
 }) => {
-  const { offlineQueue, tenant } = useRestroStore();
+  const { offlineQueue, tenant, currentUser } = useRestroStore();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const isCustomBrand = Boolean(tenant?.name && tenant.name.trim() !== 'दोghut');
 
   const navItems: NavItem[] = [
     { id: 'billing', label: 'Menu', icon: UtensilsCrossed },
+    ...(canManageMenu(currentUser.role)
+      ? [{ id: 'menu' as const, label: 'Catalog', icon: BookOpenCheck }]
+      : []),
     { id: 'online-ordering', label: 'Order', icon: ShoppingBag },
     { id: 'reporting', label: 'Report', icon: PieChart },
     { id: 'inventory', label: 'Stock', icon: Boxes },

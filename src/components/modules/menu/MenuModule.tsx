@@ -1,31 +1,33 @@
 'use client';
 
-import React, { useState } from 'react';
-import { 
-  UtensilsCrossed, 
-  Plus, 
-  Edit2, 
-  Trash2, 
-  Search, 
-  ToggleLeft, 
-  ToggleRight, 
-  Tag, 
-  Sparkles,
-  CheckCircle2,
-  AlertCircle
-} from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { UtensilsCrossed, Plus, Edit2, Search, ImagePlus, X } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
 import { Product, DietaryType } from '@/types';
+import { canManageMenu } from '@/lib/menu-permissions';
+import { prepareMenuImage } from '@/lib/menu-image';
 
-export const MenuModule: React.FC = () => {
-  const { products, categories } = useRestroStore();
+interface MenuModuleProps {
+  productToEditId?: string | null;
+  onProductEditHandled?: () => void;
+}
+
+export const MenuModule: React.FC<MenuModuleProps> = ({
+  productToEditId,
+  onProductEditHandled,
+}) => {
+  const { products, categories, currentUser } = useRestroStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  
-  // Product editor modal
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
+  const [isEditorOpen, setIsEditorOpen] = useState(() => Boolean(productToEditId));
+  const [editingProduct, setEditingProduct] = useState<Product | null>(
+    () => products.find((product) => product.id === productToEditId) || null
+  );
+  const [isPreparingImage, setIsPreparingImage] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const canEditMenu = canManageMenu(currentUser.role);
 
   const filteredProducts = products.filter((p) => {
     const matchCat = selectedCategory === 'ALL' || p.categoryId === selectedCategory;
@@ -34,14 +36,15 @@ export const MenuModule: React.FC = () => {
   });
 
   const handleOpenNewProduct = () => {
+    if (!canEditMenu) return;
     setEditingProduct({
-      id: `prod-${Date.now()}`,
-      categoryId: categories[0]?.id || 'cat-01',
+      id: `prod-${crypto.randomUUID()}`,
+      categoryId: categories[0]?.id || '',
       name: '',
       shortCode: '',
       description: '',
       dietary: 'VEG',
-      basePrice: 200,
+      basePrice: 0,
       gstRate: 5,
       isAvailable: true,
       kitchenStation: 'MAIN_KITCHEN',
@@ -49,22 +52,60 @@ export const MenuModule: React.FC = () => {
       modifierGroups: [],
       taxInclusive: false,
     });
+    setImageError(null);
     setIsEditorOpen(true);
   };
 
   const handleEditProduct = (prod: Product) => {
+    if (!canEditMenu) return;
     setEditingProduct({ ...prod });
+    setImageError(null);
     setIsEditorOpen(true);
   };
 
   const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingProduct || !editingProduct.name) return;
+    if (!canEditMenu || !editingProduct || !editingProduct.name.trim() || !editingProduct.categoryId) return;
 
-    restroStore.saveProduct(editingProduct as Product);
+    restroStore.saveProduct({
+      ...editingProduct,
+      name: editingProduct.name.trim(),
+      shortCode: editingProduct.shortCode.trim(),
+      description: editingProduct.description.trim(),
+    });
     setIsEditorOpen(false);
     setEditingProduct(null);
+    onProductEditHandled?.();
   };
+
+  const handleImageSelected = async (file?: File) => {
+    if (!file || !editingProduct) return;
+    const selectedProductId = editingProduct.id;
+    setIsPreparingImage(true);
+    setImageError(null);
+    try {
+      const imageUrl = await prepareMenuImage(file);
+      setEditingProduct((current) =>
+        current?.id === selectedProductId ? { ...current, imageUrl } : current
+      );
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : 'Could not prepare this image.');
+    } finally {
+      setIsPreparingImage(false);
+      if (imageInputRef.current) imageInputRef.current.value = '';
+    }
+  };
+
+  if (!canEditMenu) {
+    return (
+      <div className="flex-1 flex items-center justify-center bg-[#f5f0e8] p-6">
+        <div className="max-w-md rounded-2xl border border-[#e6d9cc] bg-white p-6 text-center shadow-sm">
+          <h2 className="text-lg font-extrabold text-[#5c040e]">Owner access required</h2>
+          <p className="mt-2 text-sm text-[#7b3a41]">Only a business owner can add or change menu items.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex flex-col bg-[#f5f0e8] text-[#5c040e] overflow-hidden select-none">
@@ -75,11 +116,11 @@ export const MenuModule: React.FC = () => {
             <UtensilsCrossed className="w-6 h-6 text-[#5c040e]" />
             <h2 className="text-xl font-extrabold text-[#5c040e]">Centralized Menu Master & Catalog</h2>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-              Omnichannel Synchronized
+              Owner access
             </span>
           </div>
           <p className="text-xs text-[#8f5b60] mt-1">
-            Realtime 80mm POS, QR standee & aggregator menu pricing and 86/out-of-stock toggles
+            Edit menu pricing and availability here; item pictures are compressed and saved for offline use on this POS.
           </p>
         </div>
 
@@ -142,6 +183,7 @@ export const MenuModule: React.FC = () => {
           <table className="w-full min-w-[700px] text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-[#efe6da] bg-[#f5f0e8] text-[#7b3a41] font-bold text-[11px]">
+                <th className="p-4">Picture</th>
                 <th className="p-4">Product Details</th>
                 <th className="p-4">Dietary</th>
                 <th className="p-4">Category</th>
@@ -157,6 +199,15 @@ export const MenuModule: React.FC = () => {
                 const categoryName = categories.find((c) => c.id === p.categoryId)?.name || 'General';
                 return (
                   <tr key={p.id} className="hover:bg-[#f5f0e8] transition-colors">
+                    <td className="p-4">
+                      {p.imageUrl ? (
+                        <img src={p.imageUrl} alt={p.name} className="h-12 w-12 rounded-xl object-cover" />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#f5f0e8] text-[#8f5b60]">
+                          <UtensilsCrossed className="h-5 w-5" />
+                        </div>
+                      )}
+                    </td>
                     <td className="p-4">
                       <div className="font-bold text-[#5c040e] text-sm">{p.name}</div>
                       <div className="text-[11px] text-[#8f5b60] line-clamp-1">{p.description}</div>
@@ -178,6 +229,7 @@ export const MenuModule: React.FC = () => {
                     <td className="p-4 text-center">
                       <button
                         onClick={() => restroStore.toggleProductAvailability(p.id)}
+                        type="button"
                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
                           p.isAvailable
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -191,6 +243,8 @@ export const MenuModule: React.FC = () => {
                     <td className="p-4 text-right">
                       <button
                         onClick={() => handleEditProduct(p)}
+                        type="button"
+                        aria-label={`Edit ${p.name}`}
                         className="p-2 rounded-xl bg-[#f5f0e8] hover:bg-[#e9ecf2] text-[#7b3a41] hover:text-[#5c040e] transition-colors cursor-pointer"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -206,130 +260,197 @@ export const MenuModule: React.FC = () => {
 
       {/* Product Edit / Add Modal */}
       {isEditorOpen && editingProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <form onSubmit={handleSaveProduct} className="bg-white border border-[#e6d9cc] rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-xl">
-            <h3 className="font-extrabold text-base text-[#5c040e]">
-              {editingProduct.id?.startsWith('prod-') ? 'Edit Menu Product' : 'Add New Product'}
-            </h3>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-semibold text-[#5c040e] block mb-1">Item Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Paneer Lababdar"
-                  value={editingProduct.name || ''}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-[#5c040e] block mb-1">Short Code</label>
-                <input
-                  type="text"
-                  placeholder="e.g. PLB"
-                  value={editingProduct.shortCode || ''}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, shortCode: e.target.value.toUpperCase() })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
-                />
-              </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4">
+          <form onSubmit={handleSaveProduct} className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#e6d9cc] bg-white p-5 shadow-xl sm:p-6">
+            <div className="mb-5 flex items-center justify-between">
+              <h3 className="font-extrabold text-base text-[#5c040e]">
+                {products.some((product) => product.id === editingProduct.id) ? 'Edit Menu Product' : 'Add New Product'}
+              </h3>
+              <button type="button" onClick={() => {
+                setIsEditorOpen(false);
+                setEditingProduct(null);
+                onProductEditHandled?.();
+              }} aria-label="Close editor" className="rounded-full p-2 text-[#7b3a41] hover:bg-[#f5f0e8]">
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="text-xs font-semibold text-[#5c040e] block mb-1">Base Price (₹)</label>
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  value={editingProduct.basePrice || ''}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, basePrice: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e] font-bold"
-                />
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Item Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Paneer Lababdar"
+                    value={editingProduct.name}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                    className="w-full rounded-xl border border-[#e6d9cc] bg-white px-4 py-2.5 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Short Code</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. PLB"
+                    value={editingProduct.shortCode}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, shortCode: e.target.value.toUpperCase() })}
+                    className="w-full rounded-xl border border-[#e6d9cc] bg-white px-4 py-2.5 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Base Price (₹)</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="0.01"
+                    value={editingProduct.basePrice}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, basePrice: Number(e.target.value) || 0 })}
+                    className="w-full rounded-xl border border-[#e6d9cc] bg-white px-4 py-2.5 text-xs font-bold text-[#5c040e] outline-none focus:border-[#5c040e]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#5c040e]">GST Tax Slab</label>
+                  <select
+                    value={editingProduct.gstRate}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, gstRate: Number(e.target.value) })}
+                    className="w-full rounded-xl border border-[#e6d9cc] bg-white px-3.5 py-2.5 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                  >
+                    <option value={5}>5% (Standard Restaurant)</option>
+                    <option value={18}>18% (AC/Bar/Alcoholic)</option>
+                    <option value={0}>0% (Tax Exempt)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Dietary Tag</label>
+                  <select
+                    value={editingProduct.dietary}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, dietary: e.target.value as DietaryType })}
+                    className="w-full rounded-xl border border-[#e6d9cc] bg-white px-3.5 py-2.5 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                  >
+                    <option value="VEG">Vegetarian</option>
+                    <option value="NON_VEG">Non-Vegetarian</option>
+                    <option value="EGG">Contains Egg</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Category</label>
+                  <select
+                    required
+                    value={editingProduct.categoryId}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, categoryId: e.target.value })}
+                    className="w-full rounded-xl border border-[#e6d9cc] bg-white px-3.5 py-2.5 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                  >
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>{category.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Subcategory</label>
+                  <input
+                    type="text"
+                    value={editingProduct.subcategoryId || ''}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, subcategoryId: e.target.value || undefined })}
+                    placeholder="Optional"
+                    className="w-full rounded-xl border border-[#e6d9cc] bg-white px-4 py-2.5 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#5c040e] block mb-1">GST Tax Slab</label>
+                <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Kitchen Station Route</label>
                 <select
-                  value={editingProduct.gstRate || 5}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, gstRate: parseFloat(e.target.value) })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                  value={editingProduct.kitchenStation}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, kitchenStation: e.target.value as Product['kitchenStation'] })}
+                  className="w-full rounded-xl border border-[#e6d9cc] bg-white px-3.5 py-2.5 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
                 >
-                  <option value={5}>5% (Standard Restaurant)</option>
-                  <option value={18}>18% (AC/Bar/Alcoholic)</option>
-                  <option value={0}>0% (Tax Exempt)</option>
+                  <option value="MAIN_KITCHEN">Main Kitchen (Hot Line)</option>
+                  <option value="BEVERAGE">Beverage & Bar Counter</option>
+                  <option value="BAKERY">Bakery</option>
+                  <option value="DESSERT">Desserts</option>
+                  <option value="PACKING">Takeaway Packing Station</option>
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#5c040e] block mb-1">Dietary Tag</label>
-                <select
-                  value={editingProduct.dietary || 'VEG'}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, dietary: e.target.value as DietaryType })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
-                >
-                  <option value="VEG">Vegetarian</option>
-                  <option value="NON_VEG">Non-Vegetarian</option>
-                  <option value="EGG">Contains Egg</option>
-                </select>
+                <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Menu Description</label>
+                <textarea
+                  rows={2}
+                  value={editingProduct.description}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
+                  className="w-full rounded-xl border border-[#e6d9cc] bg-white px-4 py-2.5 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                />
               </div>
-            </div>
 
-            <div>
-              <label className="text-xs font-semibold text-[#5c040e] block mb-1">Category</label>
-              <select
-                value={editingProduct.categoryId || categories[0]?.id}
-                onChange={(e) => setEditingProduct({ ...editingProduct, categoryId: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#5c040e]">Item Picture</label>
+                <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-[#dcb7bc] bg-[#fdfbf7] p-3 sm:flex-row sm:items-center">
+                  {editingProduct.imageUrl ? (
+                    <img src={editingProduct.imageUrl} alt={`${editingProduct.name || 'Menu item'} preview`} className="h-24 w-24 rounded-xl object-cover" />
+                  ) : (
+                    <div className="flex h-24 w-24 items-center justify-center rounded-xl bg-[#f5f0e8] text-[#8f5b60]">
+                      <ImagePlus className="h-7 w-7" />
+                    </div>
+                  )}
+                  <div className="flex-1 space-y-2">
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => void handleImageSelected(e.target.files?.[0])}
+                      className="block w-full text-xs text-[#7b3a41] file:mr-3 file:rounded-lg file:border-0 file:bg-[#5c040e] file:px-3 file:py-2 file:text-xs file:font-bold file:text-white"
+                    />
+                    <input
+                      type="text"
+                      value={editingProduct.imageUrl?.startsWith('data:') ? '' : editingProduct.imageUrl || ''}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, imageUrl: e.target.value || undefined })}
+                      placeholder="Or paste an image URL"
+                      className="w-full rounded-xl border border-[#e6d9cc] bg-white px-3 py-2 text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
+                    />
+                    <p className="text-[11px] text-[#8f5b60]">JPG, PNG, or WebP, up to 8 MB. Uploaded images are compressed for offline use.</p>
+                    {isPreparingImage && <p role="status" className="text-xs font-semibold text-[#5c040e]">Preparing picture…</p>}
+                    {imageError && <p role="alert" className="text-xs font-semibold text-rose-700">{imageError}</p>}
+                  </div>
+                  {editingProduct.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingProduct({ ...editingProduct, imageUrl: undefined })}
+                      className="rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                    >
+                      Remove picture
+                    </button>
+                  )}
+                </div>
+              </div>
 
-            <div>
-              <label className="text-xs font-semibold text-[#5c040e] block mb-1">Kitchen Station Route</label>
-              <select
-                value={editingProduct.kitchenStation || 'MAIN_KITCHEN'}
-                onChange={(e) => setEditingProduct({ ...editingProduct, kitchenStation: e.target.value as any })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
-              >
-                <option value="MAIN_KITCHEN">Main Kitchen (Hot Line)</option>
-                <option value="BEVERAGE">Beverage & Bar Counter</option>
-                <option value="DESSERT">Desserts & Bakery</option>
-                <option value="PACKING">Takeaway Packing Station</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-[#5c040e] block mb-1">Menu Description</label>
-              <textarea
-                rows={2}
-                value={editingProduct.description || ''}
-                onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#e6d9cc] text-xs text-[#5c040e] outline-none focus:border-[#5c040e]"
-              />
-            </div>
-
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setIsEditorOpen(false)}
-                className="flex-1 py-2.5 rounded-xl bg-[#f5f0e8] hover:bg-[#e9ecf2] text-[#7b3a41] text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="flex-1 py-2.5 rounded-xl bg-[#5c040e] hover:bg-[#42030a] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
-              >
-                Save & Publish
-              </button>
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditorOpen(false);
+                    setEditingProduct(null);
+                    onProductEditHandled?.();
+                  }}
+                  className="flex-1 rounded-xl bg-[#f5f0e8] py-2.5 text-xs font-semibold text-[#7b3a41] transition-colors hover:bg-[#e9ecf2]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPreparingImage}
+                  className="flex-1 rounded-xl bg-[#5c040e] py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#42030a] disabled:opacity-50"
+                >
+                  Save Menu Item
+                </button>
+              </div>
             </div>
           </form>
         </div>

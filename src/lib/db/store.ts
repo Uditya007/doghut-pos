@@ -29,6 +29,7 @@ import {
   parsePosBackupJson,
   updateStaffUser,
 } from '@/lib/business-profile';
+import { canManageMenu } from '@/lib/menu-permissions';
 
 export interface AppState {
   tenant: Tenant;
@@ -1184,6 +1185,11 @@ class Store {
 
   // --- Menu / Product Management (Module 5) ---
   public saveProduct(product: Product) {
+    if (!canManageMenu(this.state.currentUser.role)) {
+      this.showNotification('Owner access required', 'Only a business owner can edit menu items.', 'error');
+      return;
+    }
+
     const isNew = !this.state.products.some((p) => p.id === product.id);
     const updated = isNew ? [product, ...this.state.products] : this.state.products.map((p) => (p.id === product.id ? product : p));
 
@@ -1194,6 +1200,11 @@ class Store {
   }
 
   public toggleProductAvailability(productId: string) {
+    if (!canManageMenu(this.state.currentUser.role)) {
+      this.showNotification('Owner access required', 'Only a business owner can change menu availability.', 'error');
+      return;
+    }
+
     const updated = this.state.products.map((p) =>
       p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p
     );
