@@ -30,6 +30,7 @@ import {
   updateStaffUser,
 } from '@/lib/business-profile';
 import { canManageMenu } from '@/lib/menu-permissions';
+import { mergeSeedMenuProducts, removeMenuProduct } from '@/lib/menu-products';
 
 export interface AppState {
   tenant: Tenant;
@@ -41,6 +42,7 @@ export interface AppState {
   tables: Table[];
   categories: Category[];
   products: Product[];
+  removedProductIds: string[];
   inventory: InventoryItem[];
   recipes: Recipe[];
   suppliers: Supplier[];
@@ -103,6 +105,7 @@ class Store {
             const parsed = JSON.parse(e.newValue);
             this.state = {
               ...parsed,
+              removedProductIds: Array.isArray(parsed.removedProductIds) ? parsed.removedProductIds : [],
               isOnline: navigator.onLine,
             };
             this.notify();
@@ -233,7 +236,6 @@ class Store {
               }
               return p;
             });
-            const existingProdIds = new Set(parsed.products.map((p: any) => p.id));
             const newMenuIds = new Set([
               'prod-dg-08',
               'prod-dg-09',
@@ -242,14 +244,18 @@ class Store {
               'prod-dg-12',
               'prod-dg-13',
             ]);
-            INITIAL_PRODUCTS.forEach((item) => {
-              if (newMenuIds.has(item.id) && !existingProdIds.has(item.id)) {
-                parsed.products.push(item);
-              }
-            });
+            const removedProductIds = new Set<string>(
+              Array.isArray(parsed.removedProductIds) ? parsed.removedProductIds : []
+            );
+            parsed.products = mergeSeedMenuProducts(
+              parsed.products,
+              INITIAL_PRODUCTS.filter((item) => newMenuIds.has(item.id)),
+              removedProductIds
+            );
           }
           return {
             ...parsed,
+            removedProductIds: Array.isArray(parsed.removedProductIds) ? parsed.removedProductIds : [],
             isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
           };
         }
@@ -268,6 +274,7 @@ class Store {
       tables: INITIAL_TABLES,
       categories: INITIAL_CATEGORIES,
       products: INITIAL_PRODUCTS,
+      removedProductIds: [],
       inventory: INITIAL_INVENTORY_ITEMS,
       recipes: INITIAL_RECIPES,
       suppliers: INITIAL_SUPPLIERS,
@@ -1193,7 +1200,11 @@ class Store {
     const isNew = !this.state.products.some((p) => p.id === product.id);
     const updated = isNew ? [product, ...this.state.products] : this.state.products.map((p) => (p.id === product.id ? product : p));
 
-    this.state = { ...this.state, products: updated };
+    this.state = {
+      ...this.state,
+      products: updated,
+      removedProductIds: this.state.removedProductIds.filter((id) => id !== product.id),
+    };
     this.logAudit(isNew ? 'PRODUCT_CREATED' : 'PRODUCT_UPDATED', 'Product', product.id, `Menu item: ${product.name}`);
     this.showNotification('Menu Saved', `${product.name} updated across all channels`, 'success');
     this.persist();
@@ -1209,6 +1220,30 @@ class Store {
       p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p
     );
     this.state = { ...this.state, products: updated };
+    this.persist();
+  }
+
+  public removeProduct(productId: string) {
+    if (!canManageMenu(this.state.currentUser.role)) {
+      this.showNotification('Owner access required', 'Only a business owner can remove menu items.', 'error');
+      return;
+    }
+
+    const product = this.state.products.find((item) => item.id === productId);
+    if (!product) {
+      this.showNotification('Menu item not found', 'Refresh the menu and try again.', 'error');
+      return;
+    }
+
+    this.state = {
+      ...this.state,
+      products: removeMenuProduct(this.state.products, productId),
+      removedProductIds: this.state.removedProductIds.includes(productId)
+        ? this.state.removedProductIds
+        : [...this.state.removedProductIds, productId],
+    };
+    this.logAudit('PRODUCT_REMOVED', 'Product', product.id, `Removed menu item: ${product.name}`);
+    this.showNotification('Menu Item Removed', `${product.name} was removed from the menu. Past orders are unchanged.`, 'success');
     this.persist();
   }
 
@@ -1300,6 +1335,7 @@ class Store {
       currentShift: null,
       customers: options?.clearCustomers ? [] : this.state.customers,
       products: options?.clearMenu ? [] : this.state.products,
+      removedProductIds: options?.clearMenu ? [] : this.state.removedProductIds,
       auditLogs: [],
     };
 
@@ -1349,6 +1385,7 @@ class Store {
       tables: parsed.tables,
       categories: Array.isArray(parsed.categories) ? parsed.categories : this.state.categories,
       products: parsed.products,
+      removedProductIds: Array.isArray(parsed.removedProductIds) ? parsed.removedProductIds : [],
       inventory: Array.isArray(parsed.inventory) ? parsed.inventory : this.state.inventory,
       recipes: Array.isArray(parsed.recipes) ? parsed.recipes : this.state.recipes,
       suppliers: Array.isArray(parsed.suppliers) ? parsed.suppliers : this.state.suppliers,

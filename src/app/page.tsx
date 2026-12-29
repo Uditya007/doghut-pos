@@ -46,6 +46,7 @@ export default function RestroFlowMain() {
   const [isMounted, setIsMounted] = useState(false);
   const [authenticatedUserId, setAuthenticatedUserId] = useState<string | null>(null);
   const [menuProductToEditId, setMenuProductToEditId] = useState<string | null>(null);
+  const [menuProductToRemoveId, setMenuProductToRemoveId] = useState<string | null>(null);
   const [posBellEnabled, setPosBellEnabled] = useState(true);
   const remoteOrderIdsRef = useRef<Set<string>>(new Set());
   const posBellEnabledRef = useRef(posBellEnabled);
@@ -544,6 +545,10 @@ export default function RestroFlowMain() {
                 setMenuProductToEditId(productId);
                 setActiveModule('menu');
               }}
+              onRemoveMenuProduct={(productId) => {
+                setMenuProductToRemoveId(productId);
+                setActiveModule('menu');
+              }}
             />
           )}
           {activeModule === 'inventory' && <InventoryModule />}
@@ -553,6 +558,8 @@ export default function RestroFlowMain() {
             <MenuModule
               productToEditId={menuProductToEditId}
               onProductEditHandled={() => setMenuProductToEditId(null)}
+              productToRemoveId={menuProductToRemoveId}
+              onProductRemoveHandled={() => setMenuProductToRemoveId(null)}
             />
           )}
           {activeModule === 'crm' && <CrmModule />}

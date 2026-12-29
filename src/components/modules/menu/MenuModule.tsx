@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { UtensilsCrossed, Plus, Edit2, Search, ImagePlus, X } from 'lucide-react';
+import { UtensilsCrossed, Plus, Edit2, Search, ImagePlus, X, Trash2 } from 'lucide-react';
 import { useRestroStore } from '@/lib/db/useRestroStore';
 import { restroStore } from '@/lib/db/store';
 import { Product, DietaryType } from '@/types';
@@ -11,11 +11,15 @@ import { prepareMenuImage } from '@/lib/menu-image';
 interface MenuModuleProps {
   productToEditId?: string | null;
   onProductEditHandled?: () => void;
+  productToRemoveId?: string | null;
+  onProductRemoveHandled?: () => void;
 }
 
 export const MenuModule: React.FC<MenuModuleProps> = ({
   productToEditId,
   onProductEditHandled,
+  productToRemoveId,
+  onProductRemoveHandled,
 }) => {
   const { products, categories, currentUser } = useRestroStore();
   const [searchQuery, setSearchQuery] = useState('');
@@ -26,6 +30,9 @@ export const MenuModule: React.FC<MenuModuleProps> = ({
   );
   const [isPreparingImage, setIsPreparingImage] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [productToConfirmRemoval, setProductToConfirmRemoval] = useState<Product | null>(
+    () => products.find((product) => product.id === productToRemoveId) || null
+  );
   const imageInputRef = useRef<HTMLInputElement>(null);
   const canEditMenu = canManageMenu(currentUser.role);
 
@@ -61,6 +68,18 @@ export const MenuModule: React.FC<MenuModuleProps> = ({
     setEditingProduct({ ...prod });
     setImageError(null);
     setIsEditorOpen(true);
+  };
+
+  const handleRemoveProduct = (product: Product) => {
+    if (!canEditMenu) return;
+    setProductToConfirmRemoval(product);
+  };
+
+  const confirmRemoveProduct = () => {
+    if (!canEditMenu || !productToConfirmRemoval) return;
+    restroStore.removeProduct(productToConfirmRemoval.id);
+    setProductToConfirmRemoval(null);
+    onProductRemoveHandled?.();
   };
 
   const handleSaveProduct = (e: React.FormEvent) => {
@@ -241,14 +260,24 @@ export const MenuModule: React.FC<MenuModuleProps> = ({
                       </button>
                     </td>
                     <td className="p-4 text-right">
-                      <button
-                        onClick={() => handleEditProduct(p)}
-                        type="button"
-                        aria-label={`Edit ${p.name}`}
-                        className="p-2 rounded-xl bg-[#f5f0e8] hover:bg-[#e9ecf2] text-[#7b3a41] hover:text-[#5c040e] transition-colors cursor-pointer"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex justify-end gap-1">
+                        <button
+                          onClick={() => handleEditProduct(p)}
+                          type="button"
+                          aria-label={`Edit ${p.name}`}
+                          className="rounded-xl bg-[#f5f0e8] p-2 text-[#7b3a41] transition-colors hover:bg-[#e9ecf2] hover:text-[#5c040e]"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleRemoveProduct(p)}
+                          type="button"
+                          aria-label={`Remove ${p.name} from menu`}
+                          className="rounded-xl bg-rose-50 p-2 text-rose-700 transition-colors hover:bg-rose-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -257,6 +286,45 @@ export const MenuModule: React.FC<MenuModuleProps> = ({
           </table>
         </div>
       </div>
+
+      {productToConfirmRemoval && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="remove-product-title"
+            aria-describedby="remove-product-description"
+            className="w-full max-w-md rounded-3xl border border-[#e6d9cc] bg-white p-6 shadow-2xl"
+          >
+            <h3 id="remove-product-title" className="text-lg font-extrabold text-[#5c040e]">
+              Remove {productToConfirmRemoval.name}?
+            </h3>
+            <p id="remove-product-description" className="mt-2 text-sm text-[#7b3a41]">
+              This item will no longer appear on the menu or be available for new orders. Past orders will remain unchanged.
+            </p>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setProductToConfirmRemoval(null);
+                  onProductRemoveHandled?.();
+                }}
+                className="flex-1 rounded-xl bg-[#f5f0e8] px-4 py-2.5 text-sm font-semibold text-[#7b3a41] hover:bg-[#e9ecf2]"
+              >
+                Keep item
+              </button>
+              <button
+                type="button"
+                onClick={confirmRemoveProduct}
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-800"
+              >
+                <Trash2 className="h-4 w-4" />
+                Remove item
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Product Edit / Add Modal */}
       {isEditorOpen && editingProduct && (
