@@ -265,7 +265,7 @@ export const MenuModule: React.FC<MenuModuleProps> = ({
                           onClick={() => handleEditProduct(p)}
                           type="button"
                           aria-label={`Edit ${p.name}`}
-                          className="rounded-xl bg-[#f5f0e8] p-2 text-[#7b3a41] transition-colors hover:bg-[#e9ecf2] hover:text-[#5c040e]"
+                          className="rounded-xl bg-[#f5f0e8] p-2 text-[#7b3a41] transition-colors hover:bg-[#e9ecf2] hover:text-[#5c040e] cursor-pointer"
                         >
                           <Edit2 className="h-3.5 w-3.5" />
                         </button>
@@ -273,7 +273,7 @@ export const MenuModule: React.FC<MenuModuleProps> = ({
                           onClick={() => handleRemoveProduct(p)}
                           type="button"
                           aria-label={`Remove ${p.name} from menu`}
-                          className="rounded-xl bg-rose-50 p-2 text-rose-700 transition-colors hover:bg-rose-100"
+                          className="rounded-xl bg-rose-50 p-2 text-rose-700 transition-colors hover:bg-rose-100 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { Order, Table } from '@/types';
+import { Category, Order, Product, Table } from '@/types';
 import { INITIAL_ORDERS, INITIAL_TABLES } from '@/lib/db/initial-data';
 import { isOrderForTable, normalizeTableNumber } from '@/lib/table-utils';
 import {
@@ -22,6 +22,9 @@ interface ServerData {
   orders: Order[];
   tables: Table[];
   waiterCalls: Array<{ id: string; tableNumber: string; timestamp: string }>;
+  products?: Product[];
+  categories?: Category[];
+  menuUpdatedAt?: string;
   lastUpdated: string;
 }
 
@@ -441,6 +444,34 @@ export async function POST(req: Request) {
           success: true,
           syncedIds,
           count: syncedIds.length,
+        },
+        { headers: corsHeaders }
+      );
+    }
+
+    if (body.action === 'SYNC_MENU' && Array.isArray(body.products)) {
+      const incomingProducts: Product[] = body.products;
+      const incomingCategories: Category[] | undefined = Array.isArray(body.categories)
+        ? body.categories
+        : undefined;
+      const menuUpdatedAt =
+        typeof body.updatedAt === 'string' && body.updatedAt
+          ? body.updatedAt
+          : new Date().toISOString();
+
+      data.products = incomingProducts;
+      if (incomingCategories) {
+        data.categories = incomingCategories;
+      }
+      data.menuUpdatedAt = menuUpdatedAt;
+      data.lastUpdated = new Date().toISOString();
+      await saveServerData(data);
+
+      return NextResponse.json(
+        {
+          success: true,
+          menuUpdatedAt,
+          productsCount: incomingProducts.length,
         },
         { headers: corsHeaders }
       );

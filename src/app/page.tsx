@@ -179,6 +179,13 @@ export default function RestroFlowMain() {
 
         if (isCancelled) return;
 
+        // 0. Bidirectional menu sync so Customer Portal always mirrors POS menu edits/removals
+        if (Array.isArray(data.products) && data.menuUpdatedAt) {
+          restroStore.applyServerMenu(data.products, data.categories, data.menuUpdatedAt);
+        } else if (restroStore.getState().products.length > 0 && !data.menuUpdatedAt) {
+          restroStore.syncMenuToServer();
+        }
+
         // 1. Sync any new or updated orders from customer mobile phones / other POS terminals
         if (data.orders && Array.isArray(data.orders)) {
           const currentStoreOrders = restroStore.getState().orders;

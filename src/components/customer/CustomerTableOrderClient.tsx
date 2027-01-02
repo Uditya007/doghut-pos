@@ -141,6 +141,46 @@ export default function CustomerTableOrderClient({ tableId }: CustomerTableOrder
     } catch {}
   }, [orderStorageKey]);
 
+  // Continuously sync live menu (added/edited/out-of-stock/removed items) from POS server
+  useEffect(() => {
+    let isCancelled = false;
+
+    const syncLiveMenu = async () => {
+      try {
+        const res = await fetch(`/api/orders?ts=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok || isCancelled) return;
+        const data = await res.json();
+        if (isCancelled) return;
+        if (Array.isArray(data.products)) {
+          restroStore.applyServerMenu(data.products, data.categories, data.menuUpdatedAt);
+        }
+      } catch {}
+    };
+
+    syncLiveMenu();
+    const timer = setInterval(syncLiveMenu, 2500);
+    window.addEventListener('focus', syncLiveMenu);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel('restroflow_realtime_sync');
+        bc.onmessage = (evt) => {
+          if (evt.data?.type === 'MENU_UPDATED') {
+            syncLiveMenu();
+          }
+        };
+      } catch {}
+    }
+
+    return () => {
+      isCancelled = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', syncLiveMenu);
+      bc?.close();
+    };
+  }, []);
+
   useEffect(() => {
     if (!placedOrder?.id) return;
     if (placedOrder.status === 'COMPLETED' || placedOrder.status === 'CANCELLED' || placedOrder.status === 'PAID') {

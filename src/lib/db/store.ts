@@ -55,6 +55,7 @@ export interface AppState {
   auditLogs: AuditLog[];
   isOnline: boolean;
   offlineQueue: Order[];
+  menuUpdatedAt?: string;
   notification: { title: string; message: string; type: 'info' | 'success' | 'warn' | 'error' } | null;
 }
 
@@ -215,49 +216,51 @@ class Store {
               };
             });
           }
-          // Sync latest DoGhut menu categories & items (keeps any custom user items untouched)
-          if (Array.isArray(parsed.categories)) {
-            const catIds = new Set(parsed.categories.map((c: any) => c.id));
-            INITIAL_CATEGORIES.forEach((cat) => {
-              if (!catIds.has(cat.id)) {
-                parsed.categories.push(cat);
-              }
-            });
-          }
-          if (Array.isArray(parsed.products)) {
-            const updatedDumTea = INITIAL_PRODUCTS.find((p) => p.id === 'prod-dg-01');
-            parsed.products = parsed.products.map((p: any) => {
-              if (
-                p.id === 'prod-dg-01' &&
-                updatedDumTea &&
-                (p.basePrice === 40 || p.imageUrl?.includes('unsplash.com'))
-              ) {
-                return {
-                  ...p,
-                  basePrice: updatedDumTea.basePrice,
-                  taxInclusive: false,
-                  imageUrl: updatedDumTea.imageUrl,
-                  description: updatedDumTea.description,
-                };
-              }
-              return p;
-            });
-            const newMenuIds = new Set([
-              'prod-dg-08',
-              'prod-dg-09',
-              'prod-dg-10',
-              'prod-dg-11',
-              'prod-dg-12',
-              'prod-dg-13',
-            ]);
-            const removedProductIds = new Set<string>(
-              Array.isArray(parsed.removedProductIds) ? parsed.removedProductIds : []
-            );
-            parsed.products = mergeSeedMenuProducts(
-              parsed.products,
-              INITIAL_PRODUCTS.filter((item) => newMenuIds.has(item.id)),
-              removedProductIds
-            );
+          // Sync latest DoGhut menu categories & items (respects removedProductIds & menuUpdatedAt)
+          if (!parsed.menuUpdatedAt) {
+            if (Array.isArray(parsed.categories)) {
+              const catIds = new Set(parsed.categories.map((c: any) => c.id));
+              INITIAL_CATEGORIES.forEach((cat) => {
+                if (!catIds.has(cat.id)) {
+                  parsed.categories.push(cat);
+                }
+              });
+            }
+            if (Array.isArray(parsed.products)) {
+              const updatedDumTea = INITIAL_PRODUCTS.find((p) => p.id === 'prod-dg-01');
+              parsed.products = parsed.products.map((p: any) => {
+                if (
+                  p.id === 'prod-dg-01' &&
+                  updatedDumTea &&
+                  (p.basePrice === 40 || p.imageUrl?.includes('unsplash.com'))
+                ) {
+                  return {
+                    ...p,
+                    basePrice: updatedDumTea.basePrice,
+                    taxInclusive: false,
+                    imageUrl: updatedDumTea.imageUrl,
+                    description: updatedDumTea.description,
+                  };
+                }
+                return p;
+              });
+              const newMenuIds = new Set([
+                'prod-dg-08',
+                'prod-dg-09',
+                'prod-dg-10',
+                'prod-dg-11',
+                'prod-dg-12',
+                'prod-dg-13',
+              ]);
+              const removedProductIds = new Set<string>(
+                Array.isArray(parsed.removedProductIds) ? parsed.removedProductIds : []
+              );
+              parsed.products = mergeSeedMenuProducts(
+                parsed.products,
+                INITIAL_PRODUCTS.filter((item) => newMenuIds.has(item.id)),
+                removedProductIds
+              );
+            }
           }
           return {
             ...parsed,
@@ -1197,6 +1200,54 @@ class Store {
   }
 
   // --- Menu / Product Management (Module 5) ---
+  public syncMenuToServer() {
+    if (typeof window === 'undefined') return;
+    const updatedAt = this.state.menuUpdatedAt || new Date().toISOString();
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'SYNC_MENU',
+        products: this.state.products,
+        categories: this.state.categories,
+        updatedAt,
+      }),
+    })
+      .then(() => {
+        if (typeof BroadcastChannel !== 'undefined') {
+          try {
+            const bc = new BroadcastChannel('restroflow_realtime_sync');
+            bc.postMessage({ type: 'MENU_UPDATED', menuUpdatedAt: updatedAt });
+            bc.close();
+          } catch {}
+        }
+      })
+      .catch((err) => {
+        console.warn('Menu server sync failed (saved locally):', err);
+      });
+  }
+
+  public applyServerMenu(
+    products: Product[],
+    categories?: Category[],
+    menuUpdatedAt?: string
+  ) {
+    if (!Array.isArray(products)) return;
+    const currentTs = this.state.menuUpdatedAt ? new Date(this.state.menuUpdatedAt).getTime() : 0;
+    const incomingTs = menuUpdatedAt ? new Date(menuUpdatedAt).getTime() : 0;
+    if (menuUpdatedAt && currentTs >= incomingTs) {
+      return;
+    }
+
+    this.state = {
+      ...this.state,
+      products,
+      categories: Array.isArray(categories) && categories.length > 0 ? categories : this.state.categories,
+      menuUpdatedAt: menuUpdatedAt || new Date().toISOString(),
+    };
+    this.persist();
+  }
+
   public saveProduct(product: Product) {
     if (!canManageMenu(this.state.currentUser.role)) {
       this.showNotification('Owner access required', 'Only a business owner can edit menu items.', 'error');
@@ -1204,16 +1255,21 @@ class Store {
     }
 
     const isNew = !this.state.products.some((p) => p.id === product.id);
-    const updated = isNew ? [product, ...this.state.products] : this.state.products.map((p) => (p.id === product.id ? product : p));
+    const updated = isNew
+      ? [product, ...this.state.products]
+      : this.state.products.map((p) => (p.id === product.id ? product : p));
+    const menuUpdatedAt = new Date().toISOString();
 
     this.state = {
       ...this.state,
       products: updated,
       removedProductIds: this.state.removedProductIds.filter((id) => id !== product.id),
+      menuUpdatedAt,
     };
     this.logAudit(isNew ? 'PRODUCT_CREATED' : 'PRODUCT_UPDATED', 'Product', product.id, `Menu item: ${product.name}`);
-    this.showNotification('Menu Saved', `${product.name} updated across all channels`, 'success');
+    this.showNotification('Menu Saved', `${product.name} updated across POS & Customer Portal`, 'success');
     this.persist();
+    this.syncMenuToServer();
   }
 
   public toggleProductAvailability(productId: string) {
@@ -1222,11 +1278,13 @@ class Store {
       return;
     }
 
+    const menuUpdatedAt = new Date().toISOString();
     const updated = this.state.products.map((p) =>
       p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p
     );
-    this.state = { ...this.state, products: updated };
+    this.state = { ...this.state, products: updated, menuUpdatedAt };
     this.persist();
+    this.syncMenuToServer();
   }
 
   public removeProduct(productId: string) {
@@ -1241,16 +1299,19 @@ class Store {
       return;
     }
 
+    const menuUpdatedAt = new Date().toISOString();
     this.state = {
       ...this.state,
       products: removeMenuProduct(this.state.products, productId),
       removedProductIds: this.state.removedProductIds.includes(productId)
         ? this.state.removedProductIds
         : [...this.state.removedProductIds, productId],
+      menuUpdatedAt,
     };
     this.logAudit('PRODUCT_REMOVED', 'Product', product.id, `Removed menu item: ${product.name}`);
-    this.showNotification('Menu Item Removed', `${product.name} was removed from the menu. Past orders are unchanged.`, 'success');
+    this.showNotification('Menu Item Removed', `${product.name} removed from POS & Customer Portal. Past orders are unchanged.`, 'success');
     this.persist();
+    this.syncMenuToServer();
   }
 
   // --- Commercial White-Label Setup, Staff PINs & PC Backup ---
